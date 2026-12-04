@@ -34,7 +34,7 @@ button{cursor:pointer}
 /* ---------- struttura ---------- */
 .app{display:grid;gap:14px;padding:14px;min-height:100%;
   grid-template-columns:minmax(0,1fr);
-  grid-template-areas:"text" "anatomy" "results" "history"}
+  grid-template-areas:"text" "results" "anatomy" "history"}
 .zone-text{grid-area:text}
 .zone-anatomy{grid-area:anatomy}
 .zone-results{grid-area:results;min-height:320px;max-height:78dvh}
@@ -258,7 +258,18 @@ h2{font-size:1rem;font-weight:600;margin:0}
 .chip{border:1px solid currentColor;background:none;border-radius:999px;padding:3px 10px;font-size:.8rem;cursor:pointer;max-width:100%;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip::after{content:" ×";font-weight:700}
-.chip.yes{color:#24733a}.chip.no{color:#a33a2b}
+.chip{color:var(--ink)}.chip.reset{border-style:dashed;color:var(--ink-soft)}.chip.reset::after{content:""}
+.ask-opts{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.opt{display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:#fff;color:var(--ink);
+  border-radius:999px;padding:7px 13px;font:inherit;font-size:.9rem;cursor:pointer;min-height:38px}
+.opt:hover,.opt:focus-visible{border-color:var(--red);outline:none}
+.opt.skip{background:none;color:var(--ink-soft);border-style:dashed}
+.opt .energy{width:22px;height:22px}
+.opt-sym{width:20px;height:20px;object-fit:contain}
+.ask-num{display:flex;gap:6px}.ask-num input{font:inherit;font-size:16px;padding:6px 10px;border-radius:999px;border:1px solid var(--ink-soft);width:9em}
+.badge.prob{left:auto;right:5px;bottom:auto;top:5px;background:var(--red)}
+.badge.many{left:auto;right:5px;background:rgba(27,36,48,.86)}
+.thumb .badge.ref~.badge.many{bottom:24px}
 .blank{position:absolute;inset:0;background:var(--yellow);padding:7%;display:flex}
 .blank i{flex:1;background:var(--paper);border-radius:3%;display:flex;flex-direction:column;justify-content:space-between;
   padding:8%;font-style:normal;font-size:.78rem;font-weight:700;overflow:hidden;overflow-wrap:anywhere}
@@ -637,7 +648,7 @@ const SPOT_NAME = {bl: "in basso a sinistra dell'illustrazione", br: "in basso a
   ty: "del tipo, in alto a destra", sx: "dopo il nome"};
 const SPOT_ASK = {bl: "Che simbolo vedi qui?", br: "Che simbolo vedi qui?", cl: "Che simbolo c'è accanto al numero?", cr: "Cosa vedi nell'angolo?",
   pt: "Che disegno ha la parte che luccica?", ty: "Che simbolo Energia c'è accanto ai PS?", sx: "Cosa c'è scritto dopo il nome?"};
-const SPOT_HINT = {ty: "Per ora il catalogo registra il tipo solo sulle carte giapponesi e coreane: con il tipo vedrai solo quelle."};
+const SPOT_HINT = {};
 /* simboli scelti: id -> anno a due cifre, se indicato (ba24, wcd19) */
 let stamps = new Map();
 
@@ -829,17 +840,18 @@ async function fetchRows(params, signal) {
   return res.json();
 }
 
-/* Ultima ricerca: le stampe lette e le risposte date alle domande (si azzerano a ogni nuova ricerca). */
-let last = {rows: [], full: false, name: ""}, answers = [], skipped = new Set();
+/* Ultima ricerca nel catalogo (risultati dell'API, mostrati finché non si risponde a una domanda). */
+let last = {rows: [], full: false, name: ""};
 
 async function search() {
   const state = readFields();
   const {params, empty} = buildQuery(state);
   if (controller) controller.abort();
-  answers = []; skipped = new Set();
+  if (answers.length) { count.classList.remove("busy"); return update(); }
   if (empty) {
-    count.textContent = ""; count.classList.remove("busy"); ask.hidden = true;
-    return showMessage("Inizia da quello che vedi", "Scrivi un nome, un numero come 4/102 o la sigla dell'espansione, oppure premi un + sulla carta se vedi un simbolo in più. Le carte compaiono qui mentre scrivi.");
+    count.textContent = ""; count.classList.remove("busy");
+    showMessage("Inizia da quello che vedi", "Rispondi alle domande qui sopra, oppure scrivi un nome, un numero come 4/102 o la sigla dell'espansione, o premi un + sulla carta se vedi un simbolo in più.");
+    return renderAsk();
   }
   controller = new AbortController();
   count.classList.add("busy");
@@ -857,109 +869,372 @@ async function search() {
     }
     count.classList.remove("busy");
     last = {rows, full, name: state.name};
-    render();
+    if (answers.length) return update();
+    const cards = groupCards(rows, state.name);
+    if (!cards.length) {
+      count.textContent = "Nessuna carta";
+      showMessage("Nessuna carta con questi dati", "Togli un campo o controlla il numero: il totale dopo la barra non è registrato per tutte le carte.");
+    } else {
+      count.textContent = (full ? "Prime " : "") + cards.length + (cards.length === 1 ? " carta" : " carte") +
+        (full ? ". Aggiungi un dettaglio o rispondi alle domande" : "");
+      grid.replaceChildren(...cards.map(c => tile(c, () => openCard(c, true))));
+      grid.scrollTop = 0;
+    }
+    renderAsk();
   } catch (err) {
     if (err.name === "AbortError") return;
-    count.classList.remove("busy"); count.textContent = ""; ask.hidden = true;
-    if (err.message === "timeout") showMessage("Ricerca troppo ampia", "Il catalogo non ha risposto in tempo. Aggiungi un altro dettaglio, per esempio il nome o l'espansione.");
+    count.classList.remove("busy"); count.textContent = "";
+    if (err.message === "timeout") showMessage("Ricerca troppo ampia", "Il catalogo non ha risposto in tempo. Aggiungi un altro dettaglio, oppure rispondi alle domande qui sopra.");
     else showMessage("Catalogo non raggiungibile", "Controlla la connessione e riprova: basta modificare un campo.");
+    renderAsk();
   }
 }
 
-function render() {
-  const rows = last.rows.filter(r => answers.every(a => fits(r, a.q, a.yes)));
-  const cards = groupCards(rows, last.name);
-  if (!cards.length) {
-    count.textContent = "Nessuna carta"; renderAsk(rows, cards);
-    return showMessage(answers.length ? "Nessuna carta con queste risposte" : "Nessuna carta con questi dati",
-      answers.length ? "Togli una risposta qui sopra: forse il catalogo non registra quel dettaglio per la tua carta."
-        : "Togli un campo o controlla il numero: il totale dopo la barra non è registrato per tutte le carte.");
+/* ---------- akinator ----------
+   akinator.bin.gz riassume tutte le carte del catalogo: una voce per stampa (le carte uguali da fonti
+   diverse e le varianti normale/olografica sono una voce sola) con lingua, espansione, numero, specie,
+   tipo, stadio, sigla, PS, rarità, olografia, regolamento, illustratore e simboli speciali. Ogni indizio e
+   ogni risposta cambiano il punteggio di ogni voce invece di escluderla: una risposta sbagliata o un dato
+   che manca nel catalogo non fanno perdere la carta giusta. Si chiede ogni volta la domanda che divide
+   meglio le voci ancora probabili, prima quelle che si vedono a colpo d'occhio. Le domande non leggono
+   nulla dal catalogo: solo le foto delle voci più probabili. */
+const AK = {state: "idle"};
+const P_UNKNOWN = Math.log(0.4), P_MISS = Math.log(0.005), P_CLUE_MISS = -8;
+let answers = [], skipped = new Set(), akTop = [], akFetch = null, akInfo = null;
+const foldAk = s => String(s || "").normalize("NFKC").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC");
+const words = s => foldAk(s).split(/[^\p{L}\p{N}\p{M}'.-]+/u).filter(Boolean);
+const COLS = ["name", "sp", "set", "lang", "num", "den", "kind", "type", "stage", "cat", "hp", "rar", "reg", "fin", "illus",
+  "idStart", "idVals", "markStart", "markVals"];
+
+async function readIndex() {
+  const r = await fetch("akinator.bin.gz");
+  if (!r.ok) throw new Error("http");
+  let bytes = new Uint8Array(await r.arrayBuffer());
+  /* compresso con gzip, a meno che il server non l'abbia già decompresso */
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b)
+    bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const buf = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
+  if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "AKN2") throw new Error("formato");
+  const len = new DataView(buf).getUint32(4, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, len)));
+  const T = {u8: Uint8Array, u16: Uint16Array, u32: Uint32Array}, base = 8 + len, cols = {};
+  for (const name of COLS) { const [t, off, n] = head.cols[name]; cols[name] = new T[t](buf, base + off, n); }
+  return {head, cols};
+}
+async function loadAkinator() {
+  if (AK.state !== "idle") return;
+  AK.state = "loading"; renderAsk();
+  try {
+    const [{head, cols}, sp] = await Promise.all([readIndex(), fetch("specie.json").then(r => r.ok ? r.json() : {}).catch(() => ({}))]);
+    const n = head.groups, d = head.dict;
+    let maxHp = 0; for (let i = 0; i < n; i++) if (cols.hp[i] > maxHp) maxHp = cols.hp[i];
+    Object.assign(AK, cols, {n, dict: d, values: head.values, generated: head.generated, species: sp, logw: new Float32Array(n),
+      size: {lang: d.lang.length, kind: 4, type: head.values.type.length, cat: head.values.cat.length, stage: head.values.stage.length,
+        hp: maxHp + 1, rar: head.values.rar.length, set: d.set.length, reg: 27, illus: d.illus.length},
+      numKey: d.num.map(x => cleanNum(String(x))), denKey: d.den.map(x => String(x).replace(/\D/g, "").replace(/^0+(?=\d)/, "")),
+      setIdx: new Map(d.set.map((s, i) => [String(s).toUpperCase(), i])), langIdx: new Map(d.lang.map((s, i) => [s, i])),
+      markIdx: new Map(d.mark.map((s, i) => [s, i])), nameWords: null});
+    AK.state = "ready";
+  } catch { AK.state = "error"; }
+  if (answers.length) update(); else renderAsk();
+}
+/* voce del riassunto che contiene una carta del catalogo */
+function groupOfCard(id) {
+  const k = AK.idVals.indexOf(id); if (k < 0) return -1;
+  let lo = 0, hi = AK.n - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (AK.idStart[mid + 1] <= k) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+const hasMark = (i, m) => { for (let k = AK.markStart[i]; k < AK.markStart[i + 1]; k++) if (AK.markVals[k] === m) return true; return false; };
+
+/* ---- indizi dai campi della carta ---- */
+const CAT_OF_STAMP = {"c-ex": "ex", "c-gx": "gx", "c-v": "v", "c-vmax": "vmax", "c-vstar": "vstar", "c-tag": "tagteam",
+  "c-mega": "mega", "c-break": "break", "c-radiant": "radiant"};
+function speciesOfText(text) {
+  const w = words(text);
+  for (let n = Math.min(3, w.length); n >= 1; n--)
+    for (let i = 0; i + n <= w.length; i++) { const id = AK.species[w.slice(i, i + n).join(" ")]; if (id) return id; }
+  return AK.species[foldAk(text).trim()] || 0;
+}
+let nameCache = {q: null, ok: null};
+function clues(s) {
+  const fns = [];
+  const typed = words(s.name);
+  if (typed.length) {
+    if (nameCache.q !== s.name) {
+      if (!AK.nameWords) AK.nameWords = AK.dict.name.map(words);
+      const ok = new Uint8Array(AK.dict.name.length);
+      for (let k = 0; k < ok.length; k++) { const nw = AK.nameWords[k]; ok[k] = typed.every(t => nw.some(x => x.startsWith(t))) ? 1 : 0; }
+      nameCache = {q: s.name, ok};
+    }
+    const ok = nameCache.ok, sp = speciesOfText(s.name);
+    fns.push(i => ok[AK.name[i]] || (sp && AK.sp[i] === sp) ? 0 : P_CLUE_MISS);
   }
-  count.textContent = (last.full ? "Prime " : "") + cards.length + (cards.length === 1 ? " carta" : " carte") +
-    (last.full ? ". Aggiungi un dettaglio per restringere" : "");
-  grid.replaceChildren(...cards.map(c => tile(c, () => openCard(c, true))));
-  grid.scrollTop = 0;
-  renderAsk(rows, cards);
+  const set = s.setId ? SET_BY_ID.get(s.setId.toLowerCase()) : (s.set ? findSet(s.set) : null);
+  if (set) {
+    const idx = new Set((set.codes || [set.code]).map(code => AK.setIdx.get(String(code).toUpperCase())).filter(Boolean));
+    if (idx.size) fns.push(i => idx.has(AK.set[i]) ? 0 : P_CLUE_MISS);
+  }
+  const num = cleanNum(s.num);
+  if (num) fns.push(i => AK.numKey[AK.num[i]] === num ? 0 : AK.num[i] ? P_CLUE_MISS : P_UNKNOWN);
+  const den = s.den.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  if (den) fns.push(i => AK.denKey[AK.den[i]] === den ? 0 : AK.den[i] ? P_CLUE_MISS : P_UNKNOWN);
+  if (s.lang) { const l = AK.langIdx.get(s.lang === "EN" ? "INT" : s.lang) ?? -1; fns.push(i => AK.lang[i] === l ? 0 : P_CLUE_MISS); }
+  const bit = {normal: 1, reverse: 2, holo: 4}[s.finish];
+  if (bit) fns.push(i => AK.fin[i] & bit ? 0 : AK.fin[i] ? P_MISS : P_UNKNOWN);
+  for (const st of s.stamps) {
+    const x = STAMP.get(st.id); if (!x) continue;
+    if (x.type) { const t = AK.values.type.indexOf(x.type); fns.push(i => AK.type[i] === t ? 0 : AK.type[i] ? P_MISS : P_UNKNOWN); continue; }
+    if (CAT_OF_STAMP[x.id]) { const c = AK.values.cat.indexOf(CAT_OF_STAMP[x.id]); fns.push(i => AK.cat[i] === c ? 0 : AK.cat[i] ? P_MISS : P_UNKNOWN); continue; }
+    const marks = (x.tags || []).map(t => AK.markIdx.get(t)).filter(k => k > 0);
+    if (marks.length) fns.push(i => marks.some(m => hasMark(i, m)) ? 0 : -4);
+  }
+  return fns;
 }
 
-/* ---------- prossima domanda (stile akinator) ----------
-   Quando tutte le carte possibili sono a schermo, si propone il dettaglio visibile che le divide
-   meglio. Le risposte filtrano le stampe già lette: nessuna nuova lettura dal catalogo.
-   Una stampa che non registra quel dettaglio (per esempio nessuna finitura) resta in entrambi i casi. */
-const FINISH_Q = {holo: "L'illustrazione è olografica (luccica)?", reverse: "È reverse (luccica tutto tranne l'illustrazione)?",
-  normal: "È una carta normale, senza parti che luccicano?"};
+/* ---- domande ---- */
+const TYPE_IT = {grass: "Erba", fire: "Fuoco", water: "Acqua", lightning: "Lampo", psychic: "Psico", fighting: "Lotta",
+  darkness: "Oscurità", metal: "Metallo", dragon: "Drago", fairy: "Folletto", colorless: "Incolore"};
+const STAGE_IT = {basic: "Base", stage1: "Fase 1", stage2: "Fase 2", vmax: "VMAX", vstar: "V ASTRO", mega: "Mega Evoluzione",
+  break: "BREAK", levelup: "LV.X / Livello superiore", vunion: "V-UNION", restored: "Fossile ricreato"};
+const CAT_IT = {none: "Nessuna sigla", ex: "ex / EX", gx: "GX", v: "V", vmax: "VMAX", vstar: "VSTAR / V ASTRO", tagteam: "TAG TEAM",
+  break: "BREAK", prism: "Prisma ◇", acespec: "ACE SPEC", radiant: "Radioso", lvx: "LV.X", legend: "LEGEND", goldstar: "Stella ☆",
+  prime: "Prime", mega: "Mega (M)"};
+const RAR_IT = {circle: "● Cerchio", diamond: "◆ Rombo", star: "★ Una stella nera", star2: "★★ Due stelle nere",
+  silver: "★★ Due stelle bianche", gold1: "★ Una stella dorata", gold2: "★★ Due stelle dorate", gold3: "★★★ Tre stelle dorate",
+  shiny: "Stella luccicante", promo: "PROMO", none: "Nessun simbolo"};
+const KIND_IT = {1: "Un Pokémon", 2: "Un Allenatore (Strumento, Aiuto, Stadio)", 3: "Un'Energia"};
+const FIN_IT = {1: "No, è tutta normale", 4: "Sì, l'illustrazione (holo)", 2: "Sì, tutto tranne l'illustrazione (reverse)"};
+/* peso: prima ciò che si vede a colpo d'occhio, poi ciò che chiede di guardare meglio */
+const QUESTIONS = [
+  {id: "lang", w: 1, many: 15, text: "In che lingua è scritta la carta?", col: "lang", label: v => LANG_LABEL.get(AK.dict.lang[v]) || "", keep: v => LANG_LABEL.has(AK.dict.lang[v])},
+  {id: "kind", w: 1, many: 4, text: "Che carta è?", col: "kind", label: v => KIND_IT[v]},
+  {id: "type", w: .95, many: 11, text: "Che simbolo Energia c'è in alto a destra, accanto ai PS?", col: "type", label: v => TYPE_IT[AK.values.type[v]], icon: v => energy(AK.values.type[v], "in-opt")},
+  {id: "cat", w: .9, many: 11, text: "Dopo il nome del Pokémon c'è una sigla?", col: "cat", label: v => CAT_IT[AK.values.cat[v]]},
+  {id: "stage", w: .9, many: 11, text: "Cosa c'è scritto in alto a sinistra, sopra il nome?", col: "stage", label: v => STAGE_IT[AK.values.stage[v]]},
+  {id: "fin", w: .6, text: "Luccica quando la inclini?", fin: true},
+  {id: "hp", w: .6, many: 6, text: "Quanti PS ha, in alto a destra?", col: "hp", label: v => v + " PS"},
+  {id: "rar", w: .55, many: 11, text: "Che simbolo di rarità c'è in basso, accanto al numero?", col: "rar", label: v => RAR_IT[AK.values.rar[v]]},
+  {id: "num", w: .4, text: "Che numero c'è in basso? Per esempio 4/102 o SVP 001.", input: true},
+  {id: "set", w: .5, many: 6, text: "Quale di questi simboli d'espansione vedi in basso?", col: "set", label: v => setLabel(AK.dict.set[v]), icon: v => setIcon(AK.dict.set[v])},
+  {id: "mark", w: .5, mark: true},
+  {id: "reg", w: .4, many: 6, text: "C'è una lettera in un riquadro, in basso a sinistra?", col: "reg", label: v => "Lettera " + " ABCDEFGHIJKLMNOPQRSTUVWXYZ"[v]},
+  {id: "illus", w: .35, many: 6, text: "Chi è l'illustratore? È scritto in basso, dopo «Illus.»", col: "illus", label: v => titleCase(AK.dict.illus[v])}];
+const titleCase = slug => String(slug).split(/[-_ ]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+function setLabel(code) { const m = SET_BY_CODE.get(code); return m ? (setName(m) + " (" + code + ")") : code; }
+function setIcon(code) { const m = SET_BY_CODE.get(code); return m && m.symbols && m.symbols.length ? chainImage(m.symbols, "opt-sym") : null; }
 const TAG_STAMP = new Map();
 for (const x of STAMPS) if (x.group !== "type" && x.group !== "category") for (const t of x.tags || []) TAG_STAMP.set(t, x);
-const titleCase = slug => slug.split(/[-_ ]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
-const FACETS = new WeakMap();
-function facets(r) {
-  if (FACETS.has(r)) return FACETS.get(r);
-  const out = [], tags = r.tags || [];
-  FACETS.set(r, out);
-  if (r.language) out.push({id: "lang:" + (r.language === "EN" ? "INT" : r.language), fam: "lang", w: 0.9,
-    text: "È in " + (LANG_LABEL.get(r.language) || r.language).toLowerCase() + "?"});
-  if (r.collector_number) out.push({id: "num:" + r.collector_number + "/" + (r.denominator || ""), fam: "num", w: 1,
-    text: "In basso c'è il numero " + r.collector_number + (r.denominator ? "/" + r.denominator : "") + "?"});
-  for (const [k, list] of Object.entries(FINISH_TAGS)) if (list.some(t => tags.includes(t)))
-    out.push({id: "finish:" + k, fam: "finish", w: 1, text: FINISH_Q[k]});
-  for (const t of tags) {
-    const st = TAG_STAMP.get(t);
-    if (st) { const label = /^(Un|Una|Uno|Il|Lo|La|I|Gli|Le) /.test(st.label) ? st.label[0].toLowerCase() + st.label.slice(1) : st.label;
-      out.push({id: "stamp:" + st.id, fam: "stamp:" + st.id, w: 1, text: "Vedi " + label + (st.note ? " (" + st.note.toLowerCase() + ")" : "") + "?"}); }
-    let m;
-    if ((m = /^hp:(\d+)$/.exec(t))) out.push({id: t, fam: "hp", w: 1.2, text: "In alto a destra ha " + m[1] + " PS?"});
-    if ((m = /^illustrator:(.+)$/.exec(t))) out.push({id: t, fam: "illustrator", w: 1.3, text: "In basso c'è scritto «Illus. " + titleCase(m[1]) + "»?"});
-    if (/^size:(jumbo|oversize)/i.test(t)) out.push({id: "size:jumbo", fam: "size", w: 1, text: "È una carta gigante (jumbo)?"});
+function markText(tag) {
+  const st = TAG_STAMP.get(tag);
+  if (st) { const label = /^(Un|Una|Uno|Il|Lo|La|I|Gli|Le) /.test(st.label) ? st.label[0].toLowerCase() + st.label.slice(1) : st.label;
+    return "Vedi " + label + (st.note ? " (" + st.note.toLowerCase() + ")" : "") + "?"; }
+  if (tag === "size:jumbo") return "È una carta gigante (jumbo)?";
+  if (tag === "visual:shiny") return "Il Pokémon ha i colori cromatici (shiny)?";
+  const [fam, val] = tag.split(":");
+  const what = {stamp: "lo stampino", pattern: "il motivo olografico", family: "il marchio di", deck: "il simbolo del mazzo", event: "il simbolo dell'evento"}[fam] || "il simbolo";
+  return "Vedi " + what + " «" + titleCase(val) + "»?";
+}
+
+function answerScore(a) {
+  if (a.group != null) return i => i === a.group ? -6 : 0;
+  if (a.notPokemon) return i => AK.kind[i] === 1 || (!AK.kind[i] && AK.type[i]) ? P_MISS : AK.kind[i] ? 0 : P_UNKNOWN;
+  if (a.q.input) {
+    const {num, den} = a;
+    return i => (num ? (AK.num[i] ? (AK.numKey[AK.num[i]] === num ? 0 : P_MISS) : P_UNKNOWN) : 0) +
+      (den && AK.den[i] ? (AK.denKey[AK.den[i]] === den ? 0 : P_MISS) : 0);
   }
-  const code = (r.set_code || "").split("@")[0];
-  if (code) { const meta = SET_BY_CODE.get(code); out.push({id: "set:" + code, fam: "set", w: 1.1,
-    text: "È dell'espansione " + ((r.set_name || (meta && meta.name)) ? (r.set_name || meta.name) + " (" + code + ")" : code) + "?"}); }
-  return out;
+  if (a.q.fin) return i => AK.fin[i] ? (AK.fin[i] & a.value ? 0 : P_MISS) : P_UNKNOWN;
+  if (a.q.mark) return i => { const has = hasMark(i, a.mark); return a.yes ? (has ? 0 : Math.log(0.08)) : (has ? P_MISS : 0); };
+  const col = AK[a.q.col];
+  if (a.other) { const shown = new Set(a.shown); return i => !col[i] ? P_UNKNOWN : shown.has(col[i]) ? P_MISS : 0; }
+  return i => !col[i] ? P_UNKNOWN : col[i] === a.value ? 0 : P_MISS;
 }
-/* "stamp:*" non registrato vuol dire "no"; per lingua, numero, finitura, PS e illustratore il dato può mancare */
-const knows = (r, fam) => fam.startsWith("stamp:") || fam === "size" || facets(r).some(f => f.fam === fam);
-function fits(r, q, yes) {
-  if (!knows(r, q.fam)) return true;
-  return facets(r).some(f => f.id === q.id) === yes;
+
+/* Punteggi: le risposte si sommano una alla volta, gli indizi dei campi si ricalcolano solo quando cambiano. */
+let akBase = null, akBaseFor = [], akClue = null, akClueKey = null;
+function score() {
+  const n = AK.n;
+  if (!akBase || akBaseFor.length > answers.length || akBaseFor.some((a, k) => answers[k] !== a)) { akBase = new Float32Array(n); akBaseFor = []; }
+  for (const a of answers.slice(akBaseFor.length)) { const f = answerScore(a); for (let i = 0; i < n; i++) akBase[i] += f(i); akBaseFor.push(a); }
+  const fields = readFields(), key = JSON.stringify(fields);
+  if (key !== akClueKey) {
+    akClueKey = key;
+    const fns = clues(fields);
+    akClue = null;
+    if (fns.length) { akClue = new Float32Array(n); for (let i = 0; i < n; i++) { let v = 0; for (const f of fns) v += f(i); akClue[i] = v; } }
+  }
+  const lw = AK.logw; let max = -Infinity;
+  for (let i = 0; i < n; i++) { const v = akBase[i] + (akClue ? akClue[i] : 0); lw[i] = v; if (v > max) max = v; }
+  /* plausibili: al massimo un errore o qualche dato mancante di distanza dalla migliore; le altre restano
+     in classifica (una risposta sbagliata non le perde) ma non guidano le domande */
+  let count = 0, likely = 0;
+  for (let i = 0; i < n; i++) if (lw[i] >= max - 4.5) count++;
+  const live = new Int32Array(count), w = new Float64Array(count);
+  let total = 0, k = 0;
+  for (let i = 0; i < n; i++) if (lw[i] >= max - 4.5) { live[k] = i; w[k] = Math.exp(lw[i] - max); total += w[k]; if (lw[i] >= max - 2.5) likely++; k++; }
+  /* le 24 più probabili, senza ordinare tutto */
+  const top = [];
+  for (let j = 0; j < count; j++) {
+    if (top.length < 24) { top.push(j); if (top.length === 24) top.sort((a, b) => w[b] - w[a]); continue; }
+    if (w[j] > w[top[23]]) { let p = 23; while (p > 0 && w[top[p - 1]] < w[j]) { top[p] = top[p - 1]; p--; } top[p] = j; }
+  }
+  if (top.length < 24) top.sort((a, b) => w[b] - w[a]);
+  akTop = top.map(j => ({i: live[j], p: w[j] / total}));
+  return {live, w, total, likely};
 }
-function bestQuestion(rows) {
-  const all = new Map();
-  for (const r of rows) for (const f of facets(r)) if (!all.has(f.id)) all.set(f.id, f);
+const entropy = ps => { let h = 0; for (const p of ps) if (p > 0) h -= p * Math.log2(p); return h; };
+/* Tutte le domande in un solo passaggio sulle voci plausibili. */
+function bestQuestion({live, w, total}) {
+  const asked = new Set(answers.map(a => a.q.mark ? "mark:" + a.mark : a.q.id));
+  const open = q => !asked.has(q.id) && !skipped.has(q.id);
+  const qs = QUESTIONS.filter(q => q.col && open(q));
+  const arrs = qs.map(q => AK[q.col]), mass = qs.map(q => new Float64Array(AK.size[q.col])), unk = new Float64Array(qs.length);
+  const doFin = open(QUESTIONS.find(q => q.fin)), doNum = open(QUESTIONS.find(q => q.input));
+  const finM = new Float64Array(8), numM = doNum ? new Float64Array(AK.dict.num.length) : null, markM = new Float64Array(AK.dict.mark.length);
+  let finU = 0, numU = 0;
+  const {fin, num, markStart, markVals} = AK;
+  for (let k = 0; k < live.length; k++) {
+    const i = live[k], wk = w[k];
+    for (let j = 0; j < arrs.length; j++) { const v = arrs[j][i]; if (v) mass[j][v] += wk; else unk[j] += wk; }
+    if (doFin) { const f = fin[i]; if (f) finM[f] += wk; else finU += wk; }
+    if (doNum) { const v = num[i]; if (v) numM[v] += wk; else numU += wk; }
+    for (let m = markStart[i]; m < markStart[i + 1]; m++) markM[markVals[m]] += wk;
+  }
   let best = null;
-  for (const q of all.values()) {
-    if (skipped.has(q.id) || answers.some(a => a.q.id === q.id)) continue;
-    const yes = new Set(), no = new Set();
-    for (const r of rows) { if (fits(r, q, true)) yes.add(r.card_id); if (fits(r, q, false)) no.add(r.card_id); }
-    if (!yes.size || !no.size || (yes.size === no.size && no.size === new Set(rows.map(r => r.card_id)).size)) continue;
-    const score = Math.max(yes.size, no.size) * q.w;
-    if (!best || score < best.score) best = {q, score};
+  const consider = c => { if (c && c.h > 0.05 && (!best || c.h > best.h)) best = c; };
+  qs.forEach((q, j) => {
+    const known = total - unk[j]; if (known <= total * 0.15) return;
+    let opts = [];
+    for (let v = 1; v < mass[j].length; v++) if (mass[j][v] > 0 && (!q.keep || q.keep(v))) opts.push([v, mass[j][v]]);
+    if (opts.length < 2 && !(opts.length === 1 && opts[0][1] < known * 0.97)) return;
+    opts.sort((a, b) => b[1] - a[1]);
+    const shown = opts.slice(0, q.many);
+    const rest = known - shown.reduce((s, x) => s + x[1], 0);
+    if (shown[0][1] > known * 0.97) return;
+    const h = Math.min(entropy(shown.map(x => x[1] / known).concat(rest / known)), 3) * (known / total);
+    consider({q, h: h * q.w, options: shown.map(x => x[0]), other: rest > known * 0.002});
+  });
+  if (doFin) {
+    const known = total - finU;
+    if (known > total * 0.15) {
+      const m = {1: 0, 2: 0, 4: 0};
+      for (let c = 1; c < 8; c++) if (finM[c]) { const bits = [1, 2, 4].filter(b => c & b); for (const b of bits) m[b] += finM[c] / bits.length; }
+      const ps = [m[1], m[4], m[2]].map(x => x / known);
+      if (Math.max(...ps) <= 0.97) consider({q: QUESTIONS.find(q => q.fin), h: entropy(ps) * (known / total) * 0.6, options: [1, 4, 2]});
+    }
   }
-  return best && best.q;
+  if (doNum) {
+    const known = total - numU;
+    if (known > total * 0.15) { const ps = []; for (let v = 1; v < numM.length; v++) if (numM[v]) ps.push(numM[v] / known);
+      if (ps.length > 1) consider({q: QUESTIONS.find(q => q.input), h: Math.min(entropy(ps), 3) * (known / total) * 0.4}); }
+  }
+  const mq = QUESTIONS.find(q => q.mark);
+  for (let v = 1; v < markM.length; v++) {
+    if (!markM[v] || asked.has("mark:" + v) || skipped.has("mark:" + v)) continue;
+    const p = markM[v] / total; if (p < 0.03 || p > 0.97) continue;
+    consider({q: {...mq, text: markText(AK.dict.mark[v])}, h: entropy([p, 1 - p]) * mq.w, mark: v});
+  }
+  return best;
+}
+
+/* Le voci più probabili, con foto e dati dal catalogo (una sola lettura). Una voce con più carte
+   (varianti, stessa stampa da più fonti) mostra quella con la foto propria e quante sono. */
+async function showTop(info) {
+  const ids = [], groupOf = new Map();
+  for (const {i} of akTop) for (let k = AK.idStart[i]; k < AK.idStart[i + 1] && ids.length < 150; k++) { ids.push(AK.idVals[k]); groupOf.set(AK.idVals[k], i); }
+  const p = new URLSearchParams(buildQuery(readFields()).params);
+  for (const k of [...p.keys()]) if (k !== "select") p.delete(k);
+  p.set("card_id", "in.(" + ids.join(",") + ")"); p.set("limit", "600");
+  if (akFetch) akFetch.abort();
+  akFetch = new AbortController();
+  count.textContent = info.likely === 1 ? "1 carta possibile" : "Le più probabili su " + info.likely.toLocaleString("it-IT") + " carte possibili";
+  try {
+    const rows = await fetchRows(p, akFetch.signal);
+    const byGroup = new Map();
+    for (const c of groupCards(rows, "")) { const g = groupOf.get(c.id); if (g == null) continue; if (!byGroup.has(g)) byGroup.set(g, []); byGroup.get(g).push(c); }
+    const tiles = [];
+    akTop.forEach(({i, p}, k) => {
+      const list = byGroup.get(i); if (!list) return;
+      const rep = list.find(c => c.img && !c.refs[c.img]) || list.find(c => c.img) || list[0];
+      const t = tile(rep, () => openCard(rep, true)), th = t.querySelector(".thumb");
+      if (k < 3 && p >= 0.05) th.append(el("span", "badge prob", Math.round(p * 100) + "%"));
+      const many = AK.idStart[i + 1] - AK.idStart[i];
+      if (many > 1) { const b = el("span", "badge many", "×" + many); b.title = "Registrata " + many + " volte nel catalogo: varianti o fonti diverse"; th.append(b); }
+      tiles.push(t);
+    });
+    if (!tiles.length) return showMessage("Nessuna carta", "Togli una risposta qui sopra.");
+    grid.replaceChildren(...tiles);
+    grid.scrollTop = 0;
+  } catch (err) { if (err.name !== "AbortError") showMessage("Catalogo non raggiungibile", "Controlla la connessione: le domande funzionano, le foto arrivano quando torna la rete."); }
+}
+
+function update() {
+  if (AK.state !== "ready") return renderAsk();
+  akInfo = score();
+  if (answers.length) showTop(akInfo);
+  renderAsk(true);
 }
 const ask = $("ask");
-function renderAsk(rows, cards) {
+function renderAsk(fresh) {
   const box = $("ask-q"), chips = $("ask-done");
-  chips.replaceChildren(...answers.map((a, i) => {
-    const b = el("button", "chip" + (a.yes ? " yes" : " no"), (a.yes ? "Sì · " : "No · ") + a.q.text.replace(/\?$/, ""));
-    b.type = "button"; b.title = "Togli questa risposta";
-    b.addEventListener("click", () => { answers.splice(i, 1); render(); });
+  chips.replaceChildren(...answers.map((a, k) => {
+    const b = el("button", "chip", a.text); b.type = "button"; b.title = "Togli questa risposta";
+    b.addEventListener("click", () => { answers.splice(k, 1); if (!answers.length) search(); else update(); });
     return b;
   }));
-  const q = !last.full && cards.length > 1 ? bestQuestion(rows) : null;
+  if (answers.length) { const r = el("button", "chip reset", "Ricomincia"); r.type = "button";
+    r.addEventListener("click", () => { answers = []; skipped = new Set(); search(); }); chips.append(r); }
   box.replaceChildren();
-  if (q) {
-    const text = el("p", "ask-text", q.text), btns = el("div", "ask-btns");
-    const answer = (label, fn, cls) => { const b = el("button", "btn" + (cls ? " " + cls : ""), label); b.type = "button"; b.addEventListener("click", fn); btns.append(b); };
-    answer("Sì", () => { answers.push({q, yes: true}); render(); }, "primary");
-    answer("No", () => { answers.push({q, yes: false}); render(); });
-    answer("Non so", () => { skipped.add(q.id); render(); });
-    box.append(el("span", "ask-label", "Domanda"), text, btns);
-  } else if (cards.length === 1 && answers.length) {
-    box.append(el("p", "ask-text", "Trovata: apri la carta per i dettagli."));
-  } else if (last.full && cards.length > 1) {
-    box.append(el("p", "ask-hint", "Quando le carte possibili stanno tutte qui, ti faccio io le domande per arrivare a quella giusta. Intanto aggiungi un dettaglio: lingua, numero o un simbolo."));
+  ask.hidden = false;
+  if (AK.state === "idle" || AK.state === "loading") { box.append(el("p", "ask-hint", "Preparo le domande…")); loadAkinator(); return; }
+  if (AK.state === "error") { box.append(el("p", "ask-hint", "Le domande non sono disponibili in questo momento: cerca scrivendo nome, numero o espansione.")); return; }
+  if (!fresh || !akInfo) akInfo = score();
+  const top = akTop[0];
+  if (answers.length && top && top.p >= 0.85) {
+    const name = AK.dict.name[AK.name[top.i]], code = AK.dict.set[AK.set[top.i]], meta = SET_BY_CODE.get(code);
+    const num = AK.dict.num[AK.num[top.i]], den = AK.dict.den[AK.den[top.i]];
+    box.append(el("span", "ask-label", "Trovata?"), el("p", "ask-text", "Credo sia " + [name, meta ? setName(meta) : code,
+      num ? num + (den ? "/" + den : "") : ""].filter(Boolean).join(" · ") + ". È lei?"));
+    const btns = el("div", "ask-btns");
+    const yes = el("button", "btn primary", "Sì, apri la scheda"); yes.type = "button";
+    yes.addEventListener("click", () => { const t = grid.querySelector(".tile"); if (t) t.click(); });
+    const no = el("button", "btn", "No, continua"); no.type = "button";
+    no.addEventListener("click", () => { answers.push({q: {id: "card"}, group: top.i, text: "Non è " + name}); update(); });
+    btns.append(yes, no); box.append(btns);
+    return;
   }
-  ask.hidden = !box.childNodes.length && !answers.length;
+  const best = bestQuestion(akInfo);
+  if (!best) { box.append(el("p", "ask-hint", answers.length ? "Non ho altre domande utili: guarda le carte qui sotto o togli una risposta." :
+    "Scrivi qualcosa sulla carta per cominciare.")); return; }
+  const q = best.q;
+  box.append(el("span", "ask-label", "Domanda " + (answers.length + 1)), el("p", "ask-text", q.text));
+  const btns = el("div", "ask-opts");
+  const add = (label, a, icon) => { const b = el("button", "opt"); b.type = "button"; if (icon) b.append(icon); b.append(document.createTextNode(label));
+    b.addEventListener("click", () => { answers.push(a); update(); }); btns.append(b); };
+  if (q.col) {
+    for (const v of best.options) add(q.label(v), {q, value: v, text: q.label(v)}, q.icon ? q.icon(v) : null);
+    if (q.id === "type") add("Non c'è: è un Allenatore o un'Energia", {q: {id: "kind"}, notPokemon: true, text: "Allenatore o Energia"});
+    if (best.other) add(q.id === "reg" ? "Nessuna lettera / un'altra" : "Un'altra", {q, other: true, shown: best.options, text: q.text.replace(/\?.*$/, "") + ": un'altra"});
+  } else if (q.fin) {
+    for (const v of best.options) add(FIN_IT[v], {q, value: v, text: FIN_IT[v]});
+  } else if (q.mark) {
+    add("Sì", {q, mark: best.mark, yes: true, text: "Sì · " + q.text.replace(/\?$/, "")});
+    add("No", {q, mark: best.mark, yes: false, text: "No · " + q.text.replace(/\?$/, "")});
+  } else if (q.input) {
+    const f = el("form", "ask-num"); const inp = el("input"); inp.placeholder = "4/102"; inp.inputMode = "text"; inp.setAttribute("aria-label", "Numero in basso");
+    const ok = el("button", "btn primary", "Ok"); ok.type = "submit";
+    f.append(inp, ok);
+    f.addEventListener("submit", e => { e.preventDefault(); const v = inp.value.trim(); if (!v) return;
+      const m = v.match(/^\s*([a-z]*\s*\d+[a-z]*)\s*(?:\/\s*(\d+))?/i);
+      const num = cleanNum(m ? m[1] : v), den = m && m[2] ? m[2].replace(/^0+(?=\d)/, "") : "";
+      answers.push({q, num, den, text: "Numero " + v}); update(); });
+    btns.append(f);
+  }
+  const skip = el("button", "opt skip", "Non so"); skip.type = "button";
+  skip.addEventListener("click", () => { skipped.add(q.mark ? "mark:" + best.mark : q.id); renderAsk(true); });
+  btns.append(skip);
+  box.append(btns);
 }
 function showMessage(title, text) {
   const box = el("div", "message");
