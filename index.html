@@ -266,7 +266,7 @@ h2{font-size:1rem;font-weight:600;margin:0}
 .opt.skip{background:none;color:var(--ink-soft);border-style:dashed}
 .opt .energy{width:22px;height:22px}
 .opt-sym{width:20px;height:20px;object-fit:contain}
-.ask-num{display:flex;gap:6px}.ask-num input{font:inherit;font-size:16px;padding:6px 10px;border-radius:999px;border:1px solid var(--ink-soft);width:9em}
+.ask-num{display:flex;gap:6px}.ask-sug{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}.ask-sug:empty{display:none}.ask-num input{font:inherit;font-size:16px;padding:6px 10px;border-radius:999px;border:1px solid var(--ink-soft);width:9em}
 .badge.prob{left:auto;right:5px;bottom:auto;top:5px;background:var(--red)}
 .badge.many{left:auto;right:5px;background:rgba(27,36,48,.86)}
 .thumb .badge.ref~.badge.many{bottom:24px}
@@ -935,8 +935,26 @@ async function loadAkinator() {
       setIdx: new Map(d.set.map((s, i) => [String(s).toUpperCase(), i])), langIdx: new Map(d.lang.map((s, i) => [s, i])),
       markIdx: new Map(d.mark.map((s, i) => [s, i])), nameWords: null});
     AK.state = "ready";
+    deriveFromSets();
   } catch { AK.state = "error"; }
   if (answers.length) update(); else renderAsk();
+}
+/* Dalle schede delle espansioni (espansioni.json, letto a parte): la stessa espansione registrata con
+   sigle diverse diventa una sola risposta; l'anno di uscita dà l'anno © e il colore del bordo
+   (argento dal 2023; giallo prima, tranne le edizioni asiatiche, dove non lo deduciamo). */
+const setMeta = code => SET_BY_CODE.get(code) || SET_BY_ABBR.get(code) || SET_BY_CODE.get(String(code).toUpperCase()) || null;
+function deriveFromSets() {
+  if (AK.state !== "ready" || !SETS.length || AK.setg) return false;
+  const d = AK.dict.set, canon = new Uint32Array(d.length), year = new Uint16Array(d.length), first = new Map();
+  d.forEach((code, k) => { const m = setMeta(code), key = m ? m.code : code;
+    if (!first.has(key)) first.set(key, k); canon[k] = first.get(key); year[k] = m ? (parseInt(m.year, 10) || 0) : 0; });
+  const n = AK.n, setg = new Uint32Array(n), yr = new Uint16Array(n), border = new Uint8Array(n);
+  const asia = new Set(["JP", "KOR", "CHN", "CHN-T", "TH", "ID"].map(l => AK.langIdx.get(l)));
+  for (let i = 0; i < n; i++) { const s = AK.set[i], y = year[s]; setg[i] = canon[s]; if (!d[s]) setg[i] = 0; yr[i] = y;
+    border[i] = !y ? 0 : y >= 2023 ? 2 : asia.has(AK.lang[i]) ? 0 : 1; }
+  Object.assign(AK, {setg, year: yr, border});
+  Object.assign(AK.size, {setg: d.length, year: 2100, border: 3});
+  return true;
 }
 /* voce del riassunto che contiene una carta del catalogo */
 function groupOfCard(id) {
@@ -956,7 +974,15 @@ function speciesOfText(text) {
     for (let i = 0; i + n <= w.length; i++) { const id = AK.species[w.slice(i, i + n).join(" ")]; if (id) return id; }
   return AK.species[foldAk(text).trim()] || 0;
 }
-let nameCache = {q: null, ok: null};
+let nameCache = {q: null, ok: null}, spNames = null;
+const speciesNames = () => spNames || (spNames = Object.keys(AK.species).filter(k => /^[a-z0-9][a-z0-9 .'’:-]*$/.test(k)).sort());
+/* espansioni ancora possibili, per l'elenco dei simboli */
+function possibleSets() {
+  const out = new Set();
+  if (!akInfo || !AK.setg) return null;
+  for (let k = 0; k < akInfo.live.length; k++) { const m = setMeta(AK.dict.set[AK.setg[akInfo.live[k]]]); if (m) out.add(m.code); }
+  return out.size ? out : null;
+}
 function clues(s) {
   const fns = [];
   const typed = words(s.name);
@@ -1009,6 +1035,9 @@ const FIN_IT = {1: "No, è tutta normale", 4: "Sì, l'illustrazione (holo)", 2: 
 const QUESTIONS = [
   {id: "lang", w: 1, many: 15, text: "In che lingua è scritta la carta?", col: "lang", label: v => LANG_LABEL.get(AK.dict.lang[v]) || "", keep: v => LANG_LABEL.has(AK.dict.lang[v])},
   {id: "kind", w: 1, many: 4, text: "Che carta è?", col: "kind", label: v => KIND_IT[v]},
+  {id: "border", w: .95, many: 2, text: "Di che colore è il bordo intorno alla carta?", col: "border", label: v => ({1: "Giallo", 2: "Argento o grigio"})[v],
+    otherLabel: "Un altro: dorato, nero o senza bordo"},
+  {id: "sp", w: .8, text: "Che Pokémon c'è nell'illustrazione? Scrivi il nome, in italiano o in inglese.", species: true},
   {id: "type", w: .95, many: 11, text: "Che simbolo Energia c'è in alto a destra, accanto ai PS?", col: "type", label: v => TYPE_IT[AK.values.type[v]], icon: v => energy(AK.values.type[v], "in-opt")},
   {id: "cat", w: .9, many: 11, text: "Dopo il nome del Pokémon c'è una sigla?", col: "cat", label: v => CAT_IT[AK.values.cat[v]]},
   {id: "stage", w: .9, many: 11, text: "Cosa c'è scritto in alto a sinistra, sopra il nome?", col: "stage", label: v => STAGE_IT[AK.values.stage[v]]},
@@ -1016,28 +1045,39 @@ const QUESTIONS = [
   {id: "hp", w: .6, many: 6, text: "Quanti PS ha, in alto a destra?", col: "hp", label: v => v + " PS"},
   {id: "rar", w: .55, many: 11, text: "Che simbolo di rarità c'è in basso, accanto al numero?", col: "rar", label: v => RAR_IT[AK.values.rar[v]]},
   {id: "num", w: .4, text: "Che numero c'è in basso? Per esempio 4/102 o SVP 001.", input: true},
-  {id: "set", w: .5, many: 6, text: "Quale di questi simboli d'espansione vedi in basso?", col: "set", label: v => setLabel(AK.dict.set[v]), icon: v => setIcon(AK.dict.set[v])},
+  {id: "set", w: .5, many: 12, text: "Quale di questi simboli d'espansione vedi in basso?", col: "setg", label: v => setLabel(AK.dict.set[v]), icon: v => setIcon(AK.dict.set[v])},
+  {id: "year", w: .6, many: 30, chrono: true, text: "Qual è l'anno più recente nella riga © in fondo alla carta?", col: "year", label: v => "© " + v, tolerance: 1},
   {id: "mark", w: .5, mark: true},
   {id: "reg", w: .4, many: 6, text: "C'è una lettera in un riquadro, in basso a sinistra?", col: "reg", label: v => "Lettera " + " ABCDEFGHIJKLMNOPQRSTUVWXYZ"[v]},
   {id: "illus", w: .35, many: 6, text: "Chi è l'illustratore? È scritto in basso, dopo «Illus.»", col: "illus", label: v => titleCase(AK.dict.illus[v])}];
+const CHIP = {lang: "Lingua", kind: "Carta", border: "Bordo", type: "Energia", cat: "Sigla", stage: "Stadio", hp: "PS", rar: "Rarità",
+  set: "Espansione", year: "Anno ©", reg: "Lettera", illus: "Illustratore"};
 const titleCase = slug => String(slug).split(/[-_ ]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
-function setLabel(code) { const m = SET_BY_CODE.get(code); return m ? (setName(m) + " (" + code + ")") : code; }
-function setIcon(code) { const m = SET_BY_CODE.get(code); return m && m.symbols && m.symbols.length ? chainImage(m.symbols, "opt-sym") : null; }
+function setLabel(code) { const m = setMeta(code); return m ? setName(m) + (m.year ? " · " + m.year : "") : code; }
+function setIcon(code) { const m = setMeta(code); return m && m.symbols && m.symbols.length ? chainImage(m.symbols, "opt-sym") : null; }
 const TAG_STAMP = new Map();
 for (const x of STAMPS) if (x.group !== "type" && x.group !== "category") for (const t of x.tags || []) TAG_STAMP.set(t, x);
+const SPOT_WHERE = {bl: "in basso a sinistra dell'illustrazione", br: "in basso a destra dell'illustrazione",
+  cr: "nell'angolo in basso a destra della carta", cl: "accanto al numero", sx: "dopo il nome"};
+const SKIP_MARKS = /^visual:shiny$|^size:standard/i;
 function markText(tag) {
   const st = TAG_STAMP.get(tag);
-  if (st) { const label = /^(Un|Una|Uno|Il|Lo|La|I|Gli|Le) /.test(st.label) ? st.label[0].toLowerCase() + st.label.slice(1) : st.label;
-    return "Vedi " + label + (st.note ? " (" + st.note.toLowerCase() + ")" : "") + "?"; }
-  if (tag === "size:jumbo") return "È una carta gigante (jumbo)?";
-  if (tag === "visual:shiny") return "Il Pokémon ha i colori cromatici (shiny)?";
-  const [fam, val] = tag.split(":");
-  const what = {stamp: "lo stampino", pattern: "il motivo olografico", family: "il marchio di", deck: "il simbolo del mazzo", event: "il simbolo dell'evento"}[fam] || "il simbolo";
-  return "Vedi " + what + " «" + titleCase(val) + "»?";
+  if (st) {
+    const spot = (st.spots || [])[0], note = st.note && st.note.length <= 60 ? " (" + st.note[0].toLowerCase() + st.note.slice(1) + ")" : "";
+    if (spot === "pt") return "La parte che luccica ha il motivo «" + st.label + "»" + note + "?";
+    return "C'è il simbolo «" + st.label + "»" + note + " " + (SPOT_WHERE[spot] || "sulla carta") + "?";
+  }
+  if (tag === "size:jumbo") return "È una carta gigante (jumbo), più grande del normale?";
+  const [fam, val] = tag.split(":"), name = titleCase(val);
+  if (fam === "pattern") return "La parte che luccica ha il motivo «" + name + "»?";
+  if (fam === "stamp") return "Sull'illustrazione c'è lo stampino «" + name + "»?";
+  return "La carta viene da «" + name + "» (mazzo, evento o confezione speciale)?";
 }
 
 function answerScore(a) {
   if (a.group != null) return i => i === a.group ? -6 : 0;
+  if (a.groups) return i => a.groups.has(i) ? -6 : 0;
+  if (a.species) return i => AK.sp[i] ? (AK.sp[i] === a.species ? 0 : P_MISS) : (AK.kind[i] === 2 || AK.kind[i] === 3 ? P_MISS : P_UNKNOWN);
   if (a.notPokemon) return i => AK.kind[i] === 1 || (!AK.kind[i] && AK.type[i]) ? P_MISS : AK.kind[i] ? 0 : P_UNKNOWN;
   if (a.q.input) {
     const {num, den} = a;
@@ -1047,6 +1087,7 @@ function answerScore(a) {
   if (a.q.fin) return i => AK.fin[i] ? (AK.fin[i] & a.value ? 0 : P_MISS) : P_UNKNOWN;
   if (a.q.mark) return i => { const has = hasMark(i, a.mark); return a.yes ? (has ? 0 : Math.log(0.08)) : (has ? P_MISS : 0); };
   const col = AK[a.q.col];
+  if (a.q.tolerance && !a.other) return i => !col[i] ? P_UNKNOWN : Math.abs(col[i] - a.value) <= a.q.tolerance ? 0 : P_MISS;
   if (a.other) { const shown = new Set(a.shown); return i => !col[i] ? P_UNKNOWN : shown.has(col[i]) ? P_MISS : 0; }
   return i => !col[i] ? P_UNKNOWN : col[i] === a.value ? 0 : P_MISS;
 }
@@ -1088,9 +1129,11 @@ const entropy = ps => { let h = 0; for (const p of ps) if (p > 0) h -= p * Math.
 function bestQuestion({live, w, total}) {
   const asked = new Set(answers.map(a => a.q.mark ? "mark:" + a.mark : a.q.id));
   const open = q => !asked.has(q.id) && !skipped.has(q.id);
-  const qs = QUESTIONS.filter(q => q.col && open(q));
+  const qs = QUESTIONS.filter(q => q.col && open(q) && AK[q.col]);
   const arrs = qs.map(q => AK[q.col]), mass = qs.map(q => new Float64Array(AK.size[q.col])), unk = new Float64Array(qs.length);
   const doFin = open(QUESTIONS.find(q => q.fin)), doNum = open(QUESTIONS.find(q => q.input));
+  const doSp = open(QUESTIONS.find(q => q.species)), spM = doSp ? new Float64Array(1200) : null;
+  let spU = 0;
   const finM = new Float64Array(8), numM = doNum ? new Float64Array(AK.dict.num.length) : null, markM = new Float64Array(AK.dict.mark.length);
   let finU = 0, numU = 0;
   const {fin, num, markStart, markVals} = AK;
@@ -1099,6 +1142,7 @@ function bestQuestion({live, w, total}) {
     for (let j = 0; j < arrs.length; j++) { const v = arrs[j][i]; if (v) mass[j][v] += wk; else unk[j] += wk; }
     if (doFin) { const f = fin[i]; if (f) finM[f] += wk; else finU += wk; }
     if (doNum) { const v = num[i]; if (v) numM[v] += wk; else numU += wk; }
+    if (doSp) { const v = AK.sp[i]; if (v) spM[v] += wk; else spU += wk; }
     for (let m = markStart[i]; m < markStart[i + 1]; m++) markM[markVals[m]] += wk;
   }
   let best = null;
@@ -1109,11 +1153,13 @@ function bestQuestion({live, w, total}) {
     for (let v = 1; v < mass[j].length; v++) if (mass[j][v] > 0 && (!q.keep || q.keep(v))) opts.push([v, mass[j][v]]);
     if (opts.length < 2 && !(opts.length === 1 && opts[0][1] < known * 0.97)) return;
     opts.sort((a, b) => b[1] - a[1]);
-    const shown = opts.slice(0, q.many);
+    const shown = opts.slice(0, q.many).filter((x, k) => k < 6 || x[1] >= known * 0.003);
     const rest = known - shown.reduce((s, x) => s + x[1], 0);
     if (shown[0][1] > known * 0.97) return;
     const h = Math.min(entropy(shown.map(x => x[1] / known).concat(rest / known)), 3) * (known / total);
-    consider({q, h: h * q.w, options: shown.map(x => x[0]), other: rest > known * 0.002});
+    const options = shown.map(x => x[0]);
+    if (q.chrono) options.sort((a, b) => a - b);
+    consider({q, h: h * q.w, options, other: rest > known * 0.002});
   });
   if (doFin) {
     const known = total - finU;
@@ -1129,9 +1175,14 @@ function bestQuestion({live, w, total}) {
     if (known > total * 0.15) { const ps = []; for (let v = 1; v < numM.length; v++) if (numM[v]) ps.push(numM[v] / known);
       if (ps.length > 1) consider({q: QUESTIONS.find(q => q.input), h: Math.min(entropy(ps), 3) * (known / total) * 0.4}); }
   }
+  if (doSp) {
+    const known = total - spU;
+    if (known > total * 0.15) { const ps = []; for (let v = 1; v < spM.length; v++) if (spM[v]) ps.push(spM[v] / known);
+      if (ps.length > 1) { const q = QUESTIONS.find(q => q.species); consider({q, h: Math.min(entropy(ps), 3) * (known / total) * q.w, spMass: spM}); } }
+  }
   const mq = QUESTIONS.find(q => q.mark);
   for (let v = 1; v < markM.length; v++) {
-    if (!markM[v] || asked.has("mark:" + v) || skipped.has("mark:" + v)) continue;
+    if (!markM[v] || asked.has("mark:" + v) || skipped.has("mark:" + v) || SKIP_MARKS.test(AK.dict.mark[v])) continue;
     const p = markM[v] / total; if (p < 0.03 || p > 0.97) continue;
     consider({q: {...mq, text: markText(AK.dict.mark[v])}, h: entropy([p, 1 - p]) * mq.w, mark: v});
   }
@@ -1158,6 +1209,7 @@ async function showTop(info) {
       const list = byGroup.get(i); if (!list) return;
       const rep = list.find(c => c.img && !c.refs[c.img]) || list.find(c => c.img) || list[0];
       const t = tile(rep, () => openCard(rep, true)), th = t.querySelector(".thumb");
+      t.dataset.group = i;
       if (k < 3 && p >= 0.05) th.append(el("span", "badge prob", Math.round(p * 100) + "%"));
       const many = AK.idStart[i + 1] - AK.idStart[i];
       if (many > 1) { const b = el("span", "badge many", "×" + many); b.title = "Registrata " + many + " volte nel catalogo: varianti o fonti diverse"; th.append(b); }
@@ -1204,7 +1256,29 @@ function renderAsk(fresh) {
     btns.append(yes, no); box.append(btns);
     return;
   }
-  const best = bestQuestion(akInfo);
+  let best = bestQuestion(akInfo);
+  /* se restano solo domande saltate con "Non so", si ripropongono prima di arrendersi */
+  if ((!best || best.h < 0.12) && skipped.size) {
+    const keep = skipped; skipped = new Set();
+    const again = bestQuestion(akInfo);
+    if (again && again.h >= 0.12) best = again; else skipped = keep;
+  }
+  const few = akTop.slice(0, 3).filter(x => x.p >= 0.02);
+  if (answers.length && few.length >= 2 && (!best || best.h < 0.12)) {
+    box.append(el("span", "ask-label", "Ci siamo quasi"), el("p", "ask-text", "Nessuna domanda le separa più: è una di queste?"));
+    const btns = el("div", "ask-opts");
+    for (const {i} of few) {
+      const m = setMeta(AK.dict.set[AK.set[i]]), num = AK.dict.num[AK.num[i]], den = AK.dict.den[AK.den[i]];
+      const b = el("button", "opt", [AK.dict.name[AK.name[i]], m ? setName(m) : AK.dict.set[AK.set[i]], num ? num + (den ? "/" + den : "") : ""].filter(Boolean).join(" · "));
+      b.type = "button";
+      b.addEventListener("click", () => { const t = grid.querySelector('.tile[data-group="' + i + '"]'); if (t) t.click(); });
+      btns.append(b);
+    }
+    const none = el("button", "opt skip", "Nessuna di queste"); none.type = "button";
+    none.addEventListener("click", () => { answers.push({q: {id: "card"}, groups: new Set(few.map(x => x.i)), text: "Nessuna delle " + few.length}); update(); });
+    btns.append(none); box.append(btns);
+    return;
+  }
   if (!best) { box.append(el("p", "ask-hint", answers.length ? "Non ho altre domande utili: guarda le carte qui sotto o togli una risposta." :
     "Scrivi qualcosa sulla carta per cominciare.")); return; }
   const q = best.q;
@@ -1215,12 +1289,34 @@ function renderAsk(fresh) {
   if (q.col) {
     for (const v of best.options) add(q.label(v), {q, value: v, text: q.label(v)}, q.icon ? q.icon(v) : null);
     if (q.id === "type") add("Non c'è: è un Allenatore o un'Energia", {q: {id: "kind"}, notPokemon: true, text: "Allenatore o Energia"});
-    if (best.other) add(q.id === "reg" ? "Nessuna lettera / un'altra" : "Un'altra", {q, other: true, shown: best.options, text: q.text.replace(/\?.*$/, "") + ": un'altra"});
+    if (best.other || q.otherLabel) add(q.otherLabel || (q.id === "reg" ? "Nessuna lettera / un'altra" : "Un'altra"), {q, other: true, shown: best.options, text: (CHIP[q.id] || "Risposta") + ": nessuna delle proposte"});
+    if (q.id === "set") {
+      const b = el("button", "opt", "Non c'è: cerco il simbolo nell'elenco"); b.type = "button";
+      b.addEventListener("click", e => { e.stopPropagation(); openSetMenu(possibleSets()); });
+      btns.append(b);
+    }
   } else if (q.fin) {
     for (const v of best.options) add(FIN_IT[v], {q, value: v, text: FIN_IT[v]});
   } else if (q.mark) {
     add("Sì", {q, mark: best.mark, yes: true, text: "Sì · " + q.text.replace(/\?$/, "")});
     add("No", {q, mark: best.mark, yes: false, text: "No · " + q.text.replace(/\?$/, "")});
+  } else if (q.species) {
+    const f = el("form", "ask-num"); const inp = el("input"); inp.placeholder = "pikachu"; inp.autocomplete = "off"; inp.setAttribute("aria-label", "Nome del Pokémon");
+    const ok = el("button", "btn primary", "Ok"); ok.type = "submit";
+    const sug = el("div", "ask-sug");
+    const choose = (id, name) => { answers.push({q, species: id, text: "Pokémon: " + name}); update(); };
+    inp.addEventListener("input", () => {
+      const t = foldAk(inp.value).trim(); sug.replaceChildren();
+      if (t.length < 2) return;
+      const seen = new Set(), list = [];
+      for (const name of speciesNames()) if (name.startsWith(t)) { const id = AK.species[name]; if (!seen.has(id)) { seen.add(id); list.push([name, id, best.spMass[id] || 0]); } }
+      list.sort((a, b) => b[2] - a[2] || a[0].length - b[0].length);
+      for (const [name, id] of list.slice(0, 8)) { const b = el("button", "opt", titleCase(name)); b.type = "button"; b.addEventListener("click", () => choose(id, titleCase(name))); sug.append(b); }
+    });
+    f.addEventListener("submit", e => { e.preventDefault(); const id = speciesOfText(inp.value);
+      if (id) choose(id, inp.value.trim()); else { sug.replaceChildren(el("span", "ask-hint", "Non lo riconosco: prova il nome inglese o scegli tra i suggerimenti.")); } });
+    f.append(inp, ok); btns.append(f, sug);
+    add("Non c'è un Pokémon: è un Allenatore o un'Energia", {q: {id: "kind"}, notPokemon: true, text: "Allenatore o Energia"});
   } else if (q.input) {
     const f = el("form", "ask-num"); const inp = el("input"); inp.placeholder = "4/102"; inp.inputMode = "text"; inp.setAttribute("aria-label", "Numero in basso");
     const ok = el("button", "btn primary", "Ok"); ok.type = "submit";
@@ -1480,10 +1576,11 @@ function renderSetPick() {
 }
 const setMenu = $("setmenu"), setQ = $("setq"), setGrid = $("setgrid");
 const inLang = (x, lang) => !lang || x.langs.includes(lang) || (lang === "INT" && x.langs.includes("EN"));
+let setFilter = null;
 function renderSetGrid() {
   const words = norm(setQ.value).split(" ").filter(Boolean);
   const lang = F.lang.value, view = setView();
-  const hit = x => inLang(x, lang) && words.every(w => norm([x.name, x.it || "", x.ja || "", x.code, ...(x.codes || []), x.id || "", x.abbr || "", x.year, x.serie].join(" ")).includes(w));
+  const hit = x => (!setFilter || setFilter.has(x.code)) && inLang(x, lang) && words.every(w => norm([x.name, x.it || "", x.ja || "", x.code, ...(x.codes || []), x.id || "", x.abbr || "", x.year, x.serie].join(" ")).includes(w));
   const groups = new Map();
   for (const x of SETS) if (hit(x)) { if (!groups.has(x.serie)) groups.set(x.serie, []); groups.get(x.serie).push(x); }
   /* prima le serie internazionali, in fondo le uscite solo asiatiche */
@@ -1509,18 +1606,19 @@ function renderSetGrid() {
     out.push(row);
   }
   const shown = [...groups.values()].reduce((n, l) => n + l.length, 0);
-  $("sethint").textContent = (lang ? "Espansioni con carte in " + LANG_LABEL.get(lang).toLowerCase() + ": " + shown + ". " : shown + " espansioni. ") +
+  $("sethint").textContent = (setFilter ? "Solo le espansioni possibili con le risposte date: " + shown + ". " : "") + (lang ? "Espansioni con carte in " + LANG_LABEL.get(lang).toLowerCase() + ": " + shown + ". " : shown + " espansioni. ") +
     (view === "logo" ? "Il logo è quello stampato sulla bustina." : "Il simbolo sta accanto al numero o sotto l'illustrazione.");
   if (!groups.size) out.push(el("p", "hint", SETS.length ? "Nessuna espansione con questo nome. Prova la sigla stampata sulla carta, per esempio PAL." : "Elenco delle espansioni non disponibile."));
   setGrid.classList.toggle("logos", view === "logo");
   setGrid.replaceChildren(...out);
 }
 function pickSet(id) {
-  setId = id; F.set.value = "";
+  setId = id; F.set.value = ""; setFilter = null;
   closeSetMenu(); fieldsChanged();
 }
-function openSetMenu() { closeMenu(); setMenu.hidden = false; setQ.value = ""; renderSetGrid(); setGrid.scrollTop = 0; setQ.focus(); }
-function closeSetMenu() { if (setMenu.hidden) return; setMenu.hidden = true; $("setpick").focus(); }
+function openSetMenu(filter) { closeMenu(); setFilter = filter instanceof Set ? filter : null; setMenu.hidden = false; setQ.value = ""; renderSetGrid(); setGrid.scrollTop = 0;
+  if (setFilter) setMenu.scrollIntoView({block: "nearest", behavior: "smooth"}); setQ.focus({preventScroll: !!setFilter}); }
+function closeSetMenu() { if (setMenu.hidden) return; setMenu.hidden = true; setFilter = null; $("setpick").focus(); }
 $("setpick").addEventListener("click", e => { e.stopPropagation(); setMenu.hidden ? openSetMenu() : closeSetMenu(); });
 $("setdone").addEventListener("click", closeSetMenu);
 setQ.addEventListener("input", e => { e.stopPropagation(); renderSetGrid(); });
@@ -1623,6 +1721,7 @@ fetch("espansioni.json").then(r => r.ok ? r.json() : []).then(list => {
   }
   if (q.value) { writeFields(parseText(q.value)); scheduleSearch(); }
   renderSetPick();
+  if (deriveFromSets()) { if (answers.length) update(); else renderAsk(); }
 }).catch(() => {});
 fetch(API + "/catalog_visual_assets?" + new URLSearchParams({
   select: "kind,source_code,image_url,tag_code,tag_codes,provenance", availability: "eq.available", scope: "in.(physical,reference)",
