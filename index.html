@@ -237,6 +237,28 @@ h2{font-size:1rem;font-weight:600;margin:0}
   box-shadow:0 4px 10px -6px rgba(27,36,48,.7);position:relative;display:block}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .tile:hover .thumb,.tile:focus-visible .thumb{transform:translateY(-3px);transition:transform .12s}
+.thumb img.back{opacity:.6;filter:grayscale(.3)}
+.back-note{position:absolute;left:6%;right:6%;top:8%;background:rgba(11,18,32,.88);color:#f2d297;border-radius:6px;padding:5px 6px;
+  font-size:.68rem;line-height:1.25;text-align:center;display:flex;flex-direction:column}
+.back-note b{text-transform:uppercase;letter-spacing:.06em;font-size:.66rem}
+.strip .back-note{display:none}
+.thumb img.ref{opacity:.82}
+.badge{position:absolute;left:5px;bottom:5px;font-size:.64rem;font-weight:700;padding:2px 6px;border-radius:999px;
+  background:rgba(27,36,48,.86);color:#fff;letter-spacing:.02em}
+.badge.ref{background:#2b5fa8}
+.strip .badge{display:none}
+.ask{margin:0 14px 10px;padding:10px 12px;border-radius:12px;background:var(--paper);box-shadow:0 2px 8px -5px rgba(27,36,48,.6)}
+#ask-q{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ask-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--red)}
+.ask-text{margin:0;font-weight:600;flex:1 1 260px}
+.ask-hint{margin:0;color:var(--ink-soft);font-size:.9rem}
+.ask-btns{display:flex;gap:6px}
+.ask-done{display:flex;flex-wrap:wrap;gap:6px}
+.ask-done:not(:empty){margin-top:8px}
+.chip{border:1px solid currentColor;background:none;border-radius:999px;padding:3px 10px;font-size:.8rem;cursor:pointer;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip::after{content:" ×";font-weight:700}
+.chip.yes{color:#24733a}.chip.no{color:#a33a2b}
 .blank{position:absolute;inset:0;background:var(--yellow);padding:7%;display:flex}
 .blank i{flex:1;background:var(--paper);border-radius:3%;display:flex;flex-direction:column;justify-content:space-between;
   padding:8%;font-style:normal;font-size:.78rem;font-weight:700;overflow:hidden;overflow-wrap:anywhere}
@@ -366,6 +388,7 @@ dialog::backdrop{background:rgba(27,36,48,.6)}
       <h2>Carte che corrispondono</h2>
       <span id="count" role="status" aria-live="polite"></span>
     </div>
+    <div class="ask" id="ask" hidden aria-live="polite"><div id="ask-q"></div><div class="ask-done" id="ask-done"></div></div>
     <div class="grid" id="grid"></div>
   </section>
 
@@ -689,7 +712,7 @@ function composeText(s) {
 /* ---------- interrogazione ---------- */
 function buildQuery(s) {
   const p = new URLSearchParams();
-  p.set("select", "entry_key,card_id,name,set_code,language,collector_number,denominator,label,tags,image_url,verification,cardmarket_url,source_url,set_name:source_payload->set->>name,rarity:source_payload->>rarity,tcgp:source_payload->variant->thirdParty->>tcgplayer,cards(image_url,link_cardmarket)");
+  p.set("select", "entry_key,card_id,name,set_code,language,collector_number,denominator,label,tags,image_url,verification,cardmarket_url,source_url,set_name:source_payload->set->>name,rarity:source_payload->>rarity,tcgp:source_payload->variant->thirdParty->>tcgplayer,cards(image_url,link_cardmarket,image_status,image_source)");
   const tokens = norm(s.name + " " + s.set).split(" ").filter(Boolean).slice(0, 8);
   const chosen = s.stamps.map(x => ({...STAMP.get(x.id), yr: x.yr}));
   const words = tokens.map(t => t + ":*").concat(chosen.filter(x => x.fts).map(x => x.fts));
@@ -729,16 +752,33 @@ function rowImage(r) {
   const id = /^\d+$/.test(r.tcgp || "") ? r.tcgp : SPECIAL[r.entry_key];
   return id ? TCGP(id) : "";
 }
-function groupCards(rows, tokens) {
+/* Di quale stampa è la foto: null = della carta stessa, "EN"/"JP"/... = foto di riferimento
+   (stessa carta in un'altra lingua), undefined = non usabile. Le foto TCGplayer sono inglesi. */
+const ENGLISH = new Set(["EN", "INT"]);
+function rowImageRef(r) {
+  if (r.image_url) return null;
+  return ENGLISH.has(r.language) ? null : "EN";
+}
+function cardImageRef(r) {
+  const k = r.cards || {};
+  if (!k.image_url) return undefined;
+  if (["found", "manual", "uploaded"].includes(k.image_status)) return null;
+  const m = /^reference:([A-Z-]+)$/.exec(k.image_source || "");
+  return k.image_status === "placeholder" && m ? m[1] : undefined;
+}
+function groupCards(rows, nameQuery) {
   const byCard = new Map();
   for (const r of rows) {
     let c = byCard.get(r.card_id);
     if (!c) byCard.set(r.card_id, c = {id: r.card_id, name: r.name, set: (r.set_code || "").split("@")[0],
       setName: "", num: "", den: "", lang: r.language, img: "", market: "", source: "", rarity: "", labels: [],
-      generic: false, cardImg: "", specialImg: "", genericImg: ""});
-    if (isSpecial(r)) c.specialImg ||= rowImage(r);
-    else { c.generic = true; c.genericImg ||= rowImage(r); }
-    c.cardImg ||= (r.cards && r.cards.image_url) || "";
+      generic: false, cardImg: "", specialImg: "", genericImg: "", refs: {}});
+    const own = rowImage(r);
+    if (own && !(own in c.refs)) c.refs[own] = rowImageRef(r);
+    if (isSpecial(r)) c.specialImg ||= own;
+    else { c.generic = true; c.genericImg ||= own; }
+    const cardRef = cardImageRef(r);
+    if (cardRef !== undefined && !c.cardImg) { c.cardImg = r.cards.image_url; if (!(c.cardImg in c.refs)) c.refs[c.cardImg] = cardRef; }
     c.setName ||= r.set_name || "";
     c.num ||= r.collector_number || "";
     c.den ||= r.denominator || "";
@@ -748,55 +788,178 @@ function groupCards(rows, tokens) {
     if (r.verification !== "catalog" && r.label && !c.labels.includes(r.label)) c.labels.push(r.label);
   }
   /* se nei risultati c'è la carta normale si mostra quella; se ci sono solo stampe speciali, la loro foto */
+  /* prima le foto della carta stessa, poi quelle di riferimento */
   for (const c of byCard.values()) {
     const list = c.generic ? [c.genericImg, c.cardImg, c.specialImg] : [c.specialImg, c.genericImg, c.cardImg];
-    c.imgs = [...new Set(list.filter(Boolean))];
+    const urls = [...new Set(list.filter(Boolean))];
+    c.imgs = urls.filter(u => !c.refs[u]).concat(urls.filter(u => c.refs[u]));
+    c.refs = Object.fromEntries(c.imgs.filter(u => c.refs[u]).map(u => [u, c.refs[u]]));
     c.img = c.imgs[0] || "";
     delete c.generic; delete c.cardImg; delete c.specialImg; delete c.genericImg;
   }
-  const first = tokens[0] || "";
-  const rank = c => (c.img ? 2 : 0) + (first && norm(c.name).startsWith(first) ? 1 : 0);
-  return [...byCard.values()].map((c, i) => [c, i]).sort((a, b) => rank(b[0]) - rank(a[0]) || a[1] - b[1]).map(x => x[0]);
+  return sortCards([...byCard.values()], nameQuery);
+}
+/* Ordine: prima il nome identico a quello scritto, poi le lingue che apri più spesso
+   (dagli ultimi inserimenti; all'inizio italiano e inglese), poi le carte con la loro foto. */
+function preferredLangs() {
+  const n = new Map();
+  for (const c of memory) n.set(c.lang === "EN" ? "INT" : c.lang, (n.get(c.lang === "EN" ? "INT" : c.lang) || 0) + 1);
+  const used = [...n.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  return [...new Set([...used, "IT", "INT"])];
+}
+function sortCards(cards, nameQuery) {
+  const want = norm(nameQuery || "").replace(/\s+/g, " ").trim();
+  const langs = preferredLangs();
+  const nameRank = c => { const n = norm(c.name).replace(/\s+/g, " ").trim(); return !want ? 0 : n === want ? 2 : n.startsWith(want) ? 1 : 0; };
+  const langRank = c => { const i = langs.indexOf(c.lang === "EN" ? "INT" : c.lang); return i < 0 ? langs.length : i; };
+  const photo = c => c.img && !c.refs[c.img] ? 0 : c.img ? 1 : 2;
+  return cards.map((c, i) => [c, i]).sort((a, b) => nameRank(b[0]) - nameRank(a[0]) || langRank(a[0]) - langRank(b[0]) ||
+    photo(a[0]) - photo(b[0]) || a[1] - b[1]).map(x => x[0]);
 }
 
 let controller = null, timer = 0;
 function scheduleSearch() { clearTimeout(timer); timer = setTimeout(search, 220); }
 
+async function fetchRows(params, signal) {
+  const res = await fetch(API + "/catalog_search_entries?" + params, {signal, headers: {apikey: KEY, Authorization: "Bearer " + KEY}});
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.code === "57014" ? "timeout" : "http");
+  }
+  return res.json();
+}
+
+/* Ultima ricerca: le stampe lette e le risposte date alle domande (si azzerano a ogni nuova ricerca). */
+let last = {rows: [], full: false, name: ""}, answers = [], skipped = new Set();
+
 async function search() {
   const state = readFields();
-  const {params, empty, tokens} = buildQuery(state);
+  const {params, empty} = buildQuery(state);
   if (controller) controller.abort();
+  answers = []; skipped = new Set();
   if (empty) {
-    count.textContent = ""; count.classList.remove("busy");
+    count.textContent = ""; count.classList.remove("busy"); ask.hidden = true;
     return showMessage("Inizia da quello che vedi", "Scrivi un nome, un numero come 4/102 o la sigla dell'espansione, oppure premi un + sulla carta se vedi un simbolo in più. Le carte compaiono qui mentre scrivi.");
   }
   controller = new AbortController();
   count.classList.add("busy");
   try {
-    const res = await fetch(API + "/catalog_search_entries?" + params, {
-      signal: controller.signal, headers: {apikey: KEY, Authorization: "Bearer " + KEY}});
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.code === "57014" ? "timeout" : "http");
-    }
-    const rows = await res.json();
-    const cards = groupCards(rows, tokens);
-    count.classList.remove("busy");
-    if (!cards.length) {
-      count.textContent = "Nessuna carta";
-      return showMessage("Nessuna carta con questi dati", "Togli un campo o controlla il numero: il totale dopo la barra non è registrato per tutte le carte.");
-    }
+    let rows = await fetchRows(params, controller.signal);
     const full = rows.length >= PAGE;
-    count.textContent = (full ? "Prime " : "") + cards.length + (cards.length === 1 ? " carta" : " carte") +
-      (full ? ". Aggiungi un dettaglio per restringere" : "");
-    grid.replaceChildren(...cards.map(c => tile(c, () => openCard(c, true))));
-    grid.scrollTop = 0;
+    /* ricerca ampia senza lingua: si leggono a parte anche le stampe nelle lingue che usi di più,
+       che altrimenti potrebbero non rientrare nelle prime */
+    if (full && !state.lang) {
+      const p2 = new URLSearchParams(params);
+      p2.set("language", "in.(" + preferredLangs().slice(0, 2).flatMap(l => l === "INT" ? ["INT", "EN"] : [l]).join(",") + ")");
+      const extra = await fetchRows(p2, controller.signal).catch(e => { if (e.name === "AbortError") throw e; return []; });
+      const seen = new Set(extra.map(r => r.entry_key));
+      rows = extra.concat(rows.filter(r => !seen.has(r.entry_key)));
+    }
+    count.classList.remove("busy");
+    last = {rows, full, name: state.name};
+    render();
   } catch (err) {
     if (err.name === "AbortError") return;
-    count.classList.remove("busy"); count.textContent = "";
+    count.classList.remove("busy"); count.textContent = ""; ask.hidden = true;
     if (err.message === "timeout") showMessage("Ricerca troppo ampia", "Il catalogo non ha risposto in tempo. Aggiungi un altro dettaglio, per esempio il nome o l'espansione.");
     else showMessage("Catalogo non raggiungibile", "Controlla la connessione e riprova: basta modificare un campo.");
   }
+}
+
+function render() {
+  const rows = last.rows.filter(r => answers.every(a => fits(r, a.q, a.yes)));
+  const cards = groupCards(rows, last.name);
+  if (!cards.length) {
+    count.textContent = "Nessuna carta"; renderAsk(rows, cards);
+    return showMessage(answers.length ? "Nessuna carta con queste risposte" : "Nessuna carta con questi dati",
+      answers.length ? "Togli una risposta qui sopra: forse il catalogo non registra quel dettaglio per la tua carta."
+        : "Togli un campo o controlla il numero: il totale dopo la barra non è registrato per tutte le carte.");
+  }
+  count.textContent = (last.full ? "Prime " : "") + cards.length + (cards.length === 1 ? " carta" : " carte") +
+    (last.full ? ". Aggiungi un dettaglio per restringere" : "");
+  grid.replaceChildren(...cards.map(c => tile(c, () => openCard(c, true))));
+  grid.scrollTop = 0;
+  renderAsk(rows, cards);
+}
+
+/* ---------- prossima domanda (stile akinator) ----------
+   Quando tutte le carte possibili sono a schermo, si propone il dettaglio visibile che le divide
+   meglio. Le risposte filtrano le stampe già lette: nessuna nuova lettura dal catalogo.
+   Una stampa che non registra quel dettaglio (per esempio nessuna finitura) resta in entrambi i casi. */
+const FINISH_Q = {holo: "L'illustrazione è olografica (luccica)?", reverse: "È reverse (luccica tutto tranne l'illustrazione)?",
+  normal: "È una carta normale, senza parti che luccicano?"};
+const TAG_STAMP = new Map();
+for (const x of STAMPS) if (x.group !== "type" && x.group !== "category") for (const t of x.tags || []) TAG_STAMP.set(t, x);
+const titleCase = slug => slug.split(/[-_ ]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+const FACETS = new WeakMap();
+function facets(r) {
+  if (FACETS.has(r)) return FACETS.get(r);
+  const out = [], tags = r.tags || [];
+  FACETS.set(r, out);
+  if (r.language) out.push({id: "lang:" + (r.language === "EN" ? "INT" : r.language), fam: "lang", w: 0.9,
+    text: "È in " + (LANG_LABEL.get(r.language) || r.language).toLowerCase() + "?"});
+  if (r.collector_number) out.push({id: "num:" + r.collector_number + "/" + (r.denominator || ""), fam: "num", w: 1,
+    text: "In basso c'è il numero " + r.collector_number + (r.denominator ? "/" + r.denominator : "") + "?"});
+  for (const [k, list] of Object.entries(FINISH_TAGS)) if (list.some(t => tags.includes(t)))
+    out.push({id: "finish:" + k, fam: "finish", w: 1, text: FINISH_Q[k]});
+  for (const t of tags) {
+    const st = TAG_STAMP.get(t);
+    if (st) { const label = /^(Un|Una|Uno|Il|Lo|La|I|Gli|Le) /.test(st.label) ? st.label[0].toLowerCase() + st.label.slice(1) : st.label;
+      out.push({id: "stamp:" + st.id, fam: "stamp:" + st.id, w: 1, text: "Vedi " + label + (st.note ? " (" + st.note.toLowerCase() + ")" : "") + "?"}); }
+    let m;
+    if ((m = /^hp:(\d+)$/.exec(t))) out.push({id: t, fam: "hp", w: 1.2, text: "In alto a destra ha " + m[1] + " PS?"});
+    if ((m = /^illustrator:(.+)$/.exec(t))) out.push({id: t, fam: "illustrator", w: 1.3, text: "In basso c'è scritto «Illus. " + titleCase(m[1]) + "»?"});
+    if (/^size:(jumbo|oversize)/i.test(t)) out.push({id: "size:jumbo", fam: "size", w: 1, text: "È una carta gigante (jumbo)?"});
+  }
+  const code = (r.set_code || "").split("@")[0];
+  if (code) { const meta = SET_BY_CODE.get(code); out.push({id: "set:" + code, fam: "set", w: 1.1,
+    text: "È dell'espansione " + ((r.set_name || (meta && meta.name)) ? (r.set_name || meta.name) + " (" + code + ")" : code) + "?"}); }
+  return out;
+}
+/* "stamp:*" non registrato vuol dire "no"; per lingua, numero, finitura, PS e illustratore il dato può mancare */
+const knows = (r, fam) => fam.startsWith("stamp:") || fam === "size" || facets(r).some(f => f.fam === fam);
+function fits(r, q, yes) {
+  if (!knows(r, q.fam)) return true;
+  return facets(r).some(f => f.id === q.id) === yes;
+}
+function bestQuestion(rows) {
+  const all = new Map();
+  for (const r of rows) for (const f of facets(r)) if (!all.has(f.id)) all.set(f.id, f);
+  let best = null;
+  for (const q of all.values()) {
+    if (skipped.has(q.id) || answers.some(a => a.q.id === q.id)) continue;
+    const yes = new Set(), no = new Set();
+    for (const r of rows) { if (fits(r, q, true)) yes.add(r.card_id); if (fits(r, q, false)) no.add(r.card_id); }
+    if (!yes.size || !no.size || (yes.size === no.size && no.size === new Set(rows.map(r => r.card_id)).size)) continue;
+    const score = Math.max(yes.size, no.size) * q.w;
+    if (!best || score < best.score) best = {q, score};
+  }
+  return best && best.q;
+}
+const ask = $("ask");
+function renderAsk(rows, cards) {
+  const box = $("ask-q"), chips = $("ask-done");
+  chips.replaceChildren(...answers.map((a, i) => {
+    const b = el("button", "chip" + (a.yes ? " yes" : " no"), (a.yes ? "Sì · " : "No · ") + a.q.text.replace(/\?$/, ""));
+    b.type = "button"; b.title = "Togli questa risposta";
+    b.addEventListener("click", () => { answers.splice(i, 1); render(); });
+    return b;
+  }));
+  const q = !last.full && cards.length > 1 ? bestQuestion(rows) : null;
+  box.replaceChildren();
+  if (q) {
+    const text = el("p", "ask-text", q.text), btns = el("div", "ask-btns");
+    const answer = (label, fn, cls) => { const b = el("button", "btn" + (cls ? " " + cls : ""), label); b.type = "button"; b.addEventListener("click", fn); btns.append(b); };
+    answer("Sì", () => { answers.push({q, yes: true}); render(); }, "primary");
+    answer("No", () => { answers.push({q, yes: false}); render(); });
+    answer("Non so", () => { skipped.add(q.id); render(); });
+    box.append(el("span", "ask-label", "Domanda"), text, btns);
+  } else if (cards.length === 1 && answers.length) {
+    box.append(el("p", "ask-text", "Trovata: apri la carta per i dettagli."));
+  } else if (last.full && cards.length > 1) {
+    box.append(el("p", "ask-hint", "Quando le carte possibili stanno tutte qui, ti faccio io le domande per arrivare a quella giusta. Intanto aggiungi un dettaglio: lingua, numero o un simbolo."));
+  }
+  ask.hidden = !box.childNodes.length && !answers.length;
 }
 function showMessage(title, text) {
   const box = el("div", "message");
@@ -809,22 +972,28 @@ const thumbUrl = url => /assets\.tcgdex\.net/.test(url) ? url.replace(/\/high\.(
   : /tcgplayer-cdn\.tcgplayer\.com/.test(url) ? url.replace("_in_1000x1000.jpg", "_200w.jpg") : url;
 const numberText = c => c.num ? (c.num + (c.den ? "/" + c.den : "")) : "";
 
+/* Senza foto: il dorso della carta, con la scritta che è solo un segnaposto. */
+const PLACEHOLDER = "dorso.jpg";
 function thumb(c, large) {
   const box = el("span", "thumb");
+  const refs = c.refs || {};
+  const badge = (cls, text) => { box.querySelector(".badge")?.remove(); if (text) box.append(el("span", "badge " + cls, text)); };
   const blank = () => {
-    const b = el("span", "blank"), i = el("i");
-    i.append(el("span", "", c.name), el("small", "", [c.set, numberText(c)].filter(Boolean).join(" ")));
-    b.append(i); box.replaceChildren(b);
+    const back = new Image(); back.alt = ""; back.src = PLACEHOLDER; back.className = "back";
+    const note = el("span", "back-note"); note.append(el("b", "", "Segnaposto"), el("span", "", "immagine effettiva da inserire"));
+    box.replaceChildren(back, note);
+    box.title = "Segnaposto: è il dorso delle carte, non questa carta";
   };
   const list = (c.imgs && c.imgs.length ? c.imgs : [c.img]).filter(Boolean);
   if (list.length) {
     const img = new Image();
     let k = 0;
+    const show = () => { img.src = large ? list[k] : thumbUrl(list[k]); const ref = refs[list[k]];
+      img.classList.toggle("ref", !!ref); badge("ref", ref ? "Riferimento · " + ref : ""); };
     img.loading = "lazy"; img.decoding = "async"; img.alt = "";
     img.referrerPolicy = "no-referrer";
-    img.onerror = () => { k++; if (k < list.length) img.src = large ? list[k] : thumbUrl(list[k]); else blank(); };
-    img.src = large ? list[0] : thumbUrl(list[0]);
-    box.append(img);
+    img.onerror = () => { k++; if (k < list.length) show(); else blank(); };
+    box.append(img); show();
   } else blank();
   return box;
 }
@@ -856,6 +1025,9 @@ function openCard(c, save) {
   row("Numero", numberText(c));
   row("Lingua", LANG_LABEL.get(c.lang) || c.lang);
   row("Rarità", c.rarity);
+  const ref = c.img && c.refs && c.refs[c.img];
+  if (ref) row("Foto", "di riferimento: è la stessa carta in " + (LANG_LABEL.get(ref) || ref).toLowerCase() + ", la tua può avere testo e dettagli diversi");
+  else if (!c.img) row("Foto", "segnaposto: l'immagine effettiva di questa carta è ancora da inserire");
   if (meta && meta.logos && meta.logos.length) { const lg = chainImage(meta.logos, "logo"); lg.alt = meta.name; info.append(lg); }
   info.append(title, dl);
   if (c.labels.length) {
