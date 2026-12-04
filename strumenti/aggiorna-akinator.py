@@ -7,9 +7,12 @@ lingua, espansione, numero, specie, tipo, stadio, sigla, PS, rarità, olografia,
 regolamento, illustratore e simboli speciali. I valori arrivano in molte lingue
 (acqua, wasser, eau...) e qui diventano uno solo.
 
-Le carte con lo stesso nome, lingua, numero e totale (la stessa stampa arrivata da due
-fonti, POP7 e P7, oppure le varianti normale e olografica) diventano una sola voce con
-l'elenco delle carte.
+Diventano una sola voce, con l'elenco delle carte, le carte con lo stesso nome, lingua,
+numero e totale (la stessa stampa arrivata da due fonti, POP7 e P7, o le varianti normale
+e olografica) e quelle della stessa espansione, lingua, numero e specie arrivate da fonti
+diverse anche se il nome è scritto diversamente (Pikachu V-UNION e ピカチュウV-UNION); le
+varianti di una stessa fonte (prima edizione, reverse...) restano distinte. Le sigle delle
+espansioni si uniscono con espansioni.json.
 
 Il file è binario e compresso: un'intestazione JSON (dizionari e posizione delle colonne)
 seguita dalle colonne come array di interi, pronti per il browser senza conversioni.
@@ -186,6 +189,29 @@ def fetch(after):
             time.sleep(5 * (attempt + 1))
 
 
+def read_sources():
+    """Fonte di ogni carta (tcgdex, pokumon, atlas...): prima parte di source_uid."""
+    url = API.replace("catalog_search_entries", "cards")
+    out, after = {}, 0
+    while True:
+        q = urllib.parse.urlencode({"select": "id,source_uid", "order": "id.asc", "limit": "1000", "id": "gt." + str(after)})
+        for attempt in range(6):
+            try:
+                req = urllib.request.Request(url + "?" + q, headers={"apikey": "catalog-public", "User-Agent": "ricercaDB-akinator/1.0"})
+                with urllib.request.urlopen(req, timeout=90) as r:
+                    page = json.loads(r.read())
+                break
+            except Exception:
+                if attempt == 5:
+                    raise
+                time.sleep(5 * (attempt + 1))
+        for row in page:
+            out[row["id"]] = (row.get("source_uid") or "legacy").split(":")[0]
+        if len(page) < 1000:
+            return out
+        after = page[-1]["id"]
+
+
 def read_catalog():
     cards = {}
     after, pages, rows = "", 0, 0
@@ -252,18 +278,41 @@ def summarize(c):
 COLUMNS = ("name", "sp", "set", "lang", "num", "den", "kind", "type", "stage", "cat", "hp", "rar", "reg", "fin", "illus")
 
 
-def build(cards, rows):
+def build(cards, rows, sources=None):
     """Raggruppa le carte uguali e restituisce intestazione e colonne."""
-    groups = {}
-    for cid in sorted(cards):
-        s = summarize(cards[cid])
+    canon = {}
+    for x in json.loads((ROOT / "espansioni.json").read_text(encoding="utf-8")):
+        for c in (x.get("codes") or [x["code"]]) + ([x["abbr"]] if x.get("abbr") else []):
+            canon.setdefault(c.upper(), x["code"])
+    parent = {}
+
+    def find(a):
+        while parent.setdefault(a, a) != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    summaries = {cid: summarize(cards[cid]) for cid in sorted(cards)}
+    sources = sources or {}
+    first = {}
+    for cid, s in summaries.items():
+        src = sources.get(cid, "")
         if s["num"] and s["den"]:
-            key = (s["name"], s["lang"], s["num"], s["den"])
-        elif s["num"]:
-            key = (s["name"], s["lang"], s["set"], s["num"])
-        else:
-            key = ("#", cid)
-        groups.setdefault(key, []).append((cid, s))
+            k = ("nome", s["name"], s["lang"], s["num"], s["den"])
+            if k in first:
+                parent[find(cid)] = find(first[k][0][0])
+            first.setdefault(k, []).append((cid, src))
+        if s["num"]:
+            where = canon.get(s["set"].upper(), s["set"].upper())
+            k = ("specie", s["lang"], where, s["num"], s["sp"]) if s["sp"] else ("nome2", s["name"], s["lang"], where, s["num"])
+            # stessa espansione e numero: si uniscono solo carte di fonti diverse (le varianti di una fonte restano)
+            for other, osrc in first.get(k, []):
+                if osrc != src:
+                    parent[find(cid)] = find(other)
+            first.setdefault(k, []).append((cid, src))
+    groups = {}
+    for cid, s in summaries.items():
+        groups.setdefault(find(cid), []).append((cid, s))
     dicts = {k: {"": 0} for k in ("name", "set", "lang", "num", "den", "illus", "mark")}
 
     def idx(kind, value):
@@ -327,7 +376,9 @@ def encode(header, cols):
 
 
 def main(out):
+    """Con un secondo argomento (cache.json) i dati letti si salvano e la volta dopo non si rileggono."""
     cache = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+    fonti = cache.with_name(cache.stem + "-fonti.json") if cache else None
     if cache and cache.exists():
         saved = json.loads(cache.read_text(encoding="utf-8"))
         cards = {int(k): {**v, "tags": set(v["tags"])} for k, v in saved["cards"].items()}
@@ -336,11 +387,17 @@ def main(out):
         cards, rows = read_catalog()
         if cache:
             cache.write_text(json.dumps({"rows": rows, "cards": {k: {**v, "tags": sorted(v["tags"])} for k, v in cards.items()}}), encoding="utf-8")
-    if len(cards) < 100000:
+    if fonti and fonti.exists():
+        sources = {int(k): v for k, v in json.loads(fonti.read_text(encoding="utf-8")).items()}
+    else:
+        sources = read_sources()
+        if fonti:
+            fonti.write_text(json.dumps(sources), encoding="utf-8")
+    if len(cards) < 100000 or len(sources) < 100000:
         raise SystemExit(f"Solo {len(cards)} carte lette: il catalogo non ha risposto per intero, file non aggiornato.")
-    header, cols = build(cards, rows)
+    header, cols = build(cards, rows, sources)
     raw = encode(header, cols)
-    # mtime=0: lo stesso contenuto dà lo stesso file, e git non vede modifiche inutili
+    # mtime=0: lo stesso contenuto dà lo stesso file
     Path(out).write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
     print(f"{len(cards)} carte in {header['groups']} voci da {rows} voci del catalogo -> {out} "
           f"({len(raw) // 1024} KB, compresso {Path(out).stat().st_size // 1024} KB)")
