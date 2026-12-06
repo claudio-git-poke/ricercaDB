@@ -7,7 +7,7 @@
 <meta name="description" content="Cerca una carta nel catalogo: scrivi quello che vedi o compila i campi sulla carta.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Condensed:wght@500;600;700&family=Hind:wght@400;500;600;700&family=Cabin:ital,wght@0,400;0,500;0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
 <style>
 :root{
   --mat:#dfe6ec;        /* tappetino da gioco */
@@ -64,22 +64,33 @@ h2{font-size:1rem;font-weight:600;margin:0}
 /* ---------- 2) anatomia: la carta, 63 x 88 come quella vera ---------- */
 .anatomy-hint{margin:0 0 8px;color:var(--ink-soft);font-size:.92rem}
 .card-form{position:relative;width:100%;max-width:400px;margin:0 auto;aspect-ratio:63/88;container-type:inline-size;
-  background:linear-gradient(150deg,#f8d85a,var(--yellow) 45%,#e6b81f);border-radius:4.6% / 3.3%;padding:3.4%;
+  background:linear-gradient(135deg,#d3d6da 0%,#f2f3f5 22%,#b4b9be 48%,#eceef0 70%,#a9aeb4 100%);border-radius:4.6% / 3.3%;padding:3.6%;
+  transition:background .3s;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 1px 0 var(--yellow-deep),0 12px 26px -14px rgba(27,36,48,.6)}
 /* colore della carta secondo il tipo, come sulle carte vere */
-.card-form{--tint-a:#fbf8ea;--tint-b:var(--paper);--tint-line:#b3a97f}
-.card-form[data-type=grass]{--tint-a:#e6f1d6;--tint-b:#c9e2ad;--tint-line:#7fa45a}
-.card-form[data-type=fire]{--tint-a:#fbe2cf;--tint-b:#f2bf9a;--tint-line:#c9774a}
-.card-form[data-type=water]{--tint-a:#dcebf7;--tint-b:#b4d3ec;--tint-line:#5d93c0}
-.card-form[data-type=lightning]{--tint-a:#fbf1c2;--tint-b:#f2dc78;--tint-line:#bf9d22}
-.card-form[data-type=psychic]{--tint-a:#f1e0f2;--tint-b:#dcbde1;--tint-line:#9a6aa4}
-.card-form[data-type=fighting]{--tint-a:#f1dfcd;--tint-b:#ddb592;--tint-line:#a6714a}
-.card-form[data-type=darkness]{--tint-a:#d9dee1;--tint-b:#aab4bb;--tint-line:#5f6c75}
-.card-form[data-type=metal]{--tint-a:#eceff1;--tint-b:#cfd6db;--tint-line:#87939b}
-.card-form[data-type=dragon]{--tint-a:#efe8c8;--tint-b:#d9cc8f;--tint-line:#a08b3a}
-.card-form[data-type=fairy]{--tint-a:#fae4ee;--tint-b:#f1c0d6;--tint-line:#c26f97}
-.card-form[data-type=colorless]{--tint-a:#f7f6f1;--tint-b:#e6e2d6;--tint-line:#a59e88}
-.card-inner{height:100%;background:linear-gradient(180deg,var(--tint-a),var(--tint-b));border-radius:2cqw;padding:2.4cqw 3cqw 2cqw;
+/* colori del fondo misurati su carte italiane di Scarlatto e Violetto (uno per tipo): carico in alto, ai lati e in basso,
+   più chiaro al centro, dove stanno gli attacchi */
+.card-form{--land:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 186' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23c7dcea'/%3E%3Cstop offset='.6' stop-color='%23e9efe6'/%3E%3C/linearGradient%3E%3CradialGradient id='l' cx='.72' cy='.22' r='.5'%3E%3Cstop offset='0' stop-color='%23fffdf2' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23fffdf2' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='300' height='186' fill='url(%23s)'/%3E%3Crect width='300' height='186' fill='url(%23l)'/%3E%3Cpath d='M0 112 C40 92 70 98 104 106 C140 86 178 84 214 100 C246 90 274 94 300 102 V186 H0Z' fill='%23bdcfb6'/%3E%3Cpath d='M0 132 C50 118 96 122 140 130 C190 116 240 118 300 128 V186 H0Z' fill='%23a6c194'/%3E%3Cpath d='M0 154 C70 144 150 146 220 150 C250 148 280 150 300 152 V186 H0Z' fill='%23cdbf98'/%3E%3C/svg%3E");--f-top:#d9d4c7;--f-edge:#dcd8cc;--f-mid:#efece4;--f-foot:#d6d1c3;--tint-a:var(--f-edge);--tint-b:var(--f-mid);--tint-line:#a39b80;--card-ink:#141414}
+.card-form[data-type=grass]{--f-top:#8ab94e;--f-edge:#82bc4f;--f-mid:#c9dd4e;--f-foot:#84c24f;--tint-line:#4f7f22}
+.card-form[data-type=fire]{--f-top:#ef5c42;--f-edge:#ef4f39;--f-mid:#f8ab76;--f-foot:#f05a3b;--tint-line:#a5341f}
+.card-form[data-type=water]{--f-top:#19a8e0;--f-edge:#23b1e7;--f-mid:#81d3f7;--f-foot:#0faae1;--tint-line:#1c6f9a}
+.card-form[data-type=lightning]{--f-top:#ffc823;--f-edge:#ffc129;--f-mid:#ffdc76;--f-foot:#ffbe29;--tint-line:#9c7e00}
+.card-form[data-type=psychic]{--f-top:#ac75b2;--f-edge:#9f5fa6;--f-mid:#e5a7cc;--f-foot:#9f60a9;--tint-line:#6e3a78}
+.card-form[data-type=fighting]{--f-top:#d28948;--f-edge:#d27e37;--f-mid:#ffbc42;--f-foot:#d37f2f;--tint-line:#87502a}
+.card-form[data-type=darkness]{--f-top:#0c2e2c;--f-edge:#063231;--f-mid:#005765;--f-foot:#041b15;--tint-line:#8fc3c8}
+.card-form[data-type=metal]{--f-top:#7c8589;--f-edge:#c6cacb;--f-mid:#ced1d3;--f-foot:#958b85;--tint-line:#5d666b}
+.card-form[data-type=dragon]{--f-top:#a49d2b;--f-edge:#bfa233;--f-mid:#dcc066;--f-foot:#a49433;--tint-line:#6f5f14}
+.card-form[data-type=fairy]{--f-top:#e57aa8;--f-edge:#ea86b2;--f-mid:#f7c6dc;--f-foot:#e07aa6;--tint-line:#a8507a}
+.card-form[data-type=colorless]{--f-top:#d7d2ce;--f-edge:#d7dbd2;--f-mid:#ebebeb;--f-foot:#dcd9d4;--tint-line:#8f8975}
+.card-form[data-type=darkness]{--card-ink:#f4f6f6}
+.card-form[data-type=darkness] :is(.namebox input,.hp,.hp small,.hp input,.wrr,.illus,.illus input,.numrow input,.numrow b){color:var(--card-ink)}
+.card-form[data-type=darkness] :is(.namebox input,.hp input,.illus input,.numrow input)::placeholder{color:#8fc3c8}
+.card-form[data-type=darkness] :is(.mname,.move em){color:color-mix(in srgb,#ffffff 45%,transparent)}
+.card-form[data-type=darkness] :is(.mtext span,.flavor span){background:rgba(255,255,255,.22)}
+.card-inner{height:100%;background:
+    radial-gradient(ellipse 62% 40% at 50% 64%,var(--f-mid) 0%,var(--f-mid) 45%,transparent 100%),
+    linear-gradient(90deg,var(--f-edge) 0%,transparent 14%,transparent 86%,var(--f-edge) 100%),
+    linear-gradient(180deg,var(--f-top) 0%,var(--f-edge) 10%,color-mix(in srgb,var(--f-edge) 55%,var(--f-mid)) 48%,var(--f-mid) 66%,color-mix(in srgb,var(--f-mid) 45%,var(--f-foot)) 84%,var(--f-foot) 100%);border-radius:1.2cqw;padding:0 3cqw .2cqw;
   box-shadow:inset 0 0 0 1px rgba(27,36,48,.12);display:flex;flex-direction:column;gap:1.4cqw;transition:background .25s}
 /* i campi si scrivono "sulla carta": niente riquadro, solo la riga */
 .card-inner input,.card-inner select{min-width:0;background:transparent;border:0;border-bottom:2px dashed var(--tint-line);
@@ -89,30 +100,118 @@ h2{font-size:1rem;font-weight:600;margin:0}
 .card-inner .filled{border-bottom:2px solid var(--ink);font-weight:700}
 .deco{color:color-mix(in srgb,var(--tint-line) 85%,var(--ink) 15%);opacity:.75;user-select:none}
 
-/* riga in alto: fase, nome, sigla ex/V, PS, tipo */
-.card-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:1.4cqw}
-.stage{font-size:2.5cqw;font-weight:700;letter-spacing:.04em;padding:.4cqw 1.4cqw;border-radius:99px;border:1px solid currentColor}
-.card-top input{font-size:clamp(1rem,6.1cqw,1.5rem);font-weight:700;letter-spacing:-.01em;width:100%}
-.hp{display:flex;align-items:baseline;gap:.6cqw;font-weight:700;font-size:4.6cqw}
-.hp small{font-size:2.6cqw}
-
-/* illustrazione */
-.art{position:relative;flex:1 1 38%;min-height:96px;border-radius:1cqw;padding:2cqw;display:flex;flex-direction:column;align-items:flex-start;
-  box-shadow:0 0 0 .9cqw color-mix(in srgb,var(--tint-line) 55%,#fff 45%),0 0 0 1.2cqw rgba(27,36,48,.25),inset 0 2px 8px rgba(27,36,48,.18);
+/* riga in alto, come sulle carte Scarlatto e Violetto: linguetta argentata con lo stadio nell'angolo,
+   nome stampato pieno, sigla lucida attaccata al nome, "PS" piccolo e numero grande, simbolo Energia */
+.card-inner{position:relative}
+.card-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:9cqw;align-items:center;column-gap:.8cqw;height:9cqw;margin:0 -1.6cqw -.4cqw 0}
+.silver{background:linear-gradient(180deg,#fbfbfc 0%,#d9dce0 38%,#aeb3b9 52%,#e3e5e8 78%,#c4c8cd 100%)}
+.stage-tab{align-self:start;display:flex;align-items:center;box-sizing:border-box;width:16.7cqw;height:4.6cqw;margin:.1cqw 0 0 -4.6cqw;
+  padding:0 2.6cqw 0 2.4cqw;border-radius:2.3cqw 0 0 2.3cqw;position:relative;z-index:2;
+  clip-path:polygon(0 0,100% 0,80% 100%,0 100%);
+  box-shadow:inset 0 .35cqw 0 rgba(255,255,255,.95),inset 0 -.45cqw .3cqw rgba(60,66,74,.45),inset .3cqw 0 0 rgba(60,66,74,.55),inset 0 0 0 .22cqw #6b7178;
+  background:linear-gradient(180deg,#fbfbfc 0%,#d9dce0 38%,#aeb3b9 52%,#e3e5e8 78%,#c4c8cd 100%)}
+.card-inner .stage-tab select.stage{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;cursor:pointer;
+  font:italic 800 max(.6rem,3cqw)/1 Hind,Cabin,sans-serif;letter-spacing:.07em;width:100%;text-transform:uppercase;color:#8d939a;
+  text-shadow:0 1px 0 rgba(255,255,255,.9)}
+.card-inner .stage-tab select.stage.filled{color:#30353b;border:0;-webkit-text-stroke:.06cqw #1d2126;
+  text-shadow:.2cqw .2cqw 0 #fff,-.15cqw .15cqw 0 #fff,.15cqw -.15cqw 0 #fff,-.15cqw -.15cqw 0 #fff,.3cqw .35cqw .1cqw rgba(30,34,40,.45)}
+.card-inner .stage-tab select.stage:focus{border:0;background:none;outline:2px solid var(--red);outline-offset:2px}
+.stage-tab:has(select:not(.filled))::after{content:"▾";font-size:max(.5rem,2cqw);color:#8d939a;margin-left:.6cqw}
+/* nome: niente riga quando è scritto, come stampato; vuoto, un puntinato leggero dice che si può scrivere */
+.namebox{position:relative;z-index:4;display:flex;align-items:center;gap:.2cqw;min-width:0}
+.card-inner .namebox input{margin-top:1.1cqw;font:700 max(1rem,7cqw)/1.1 Hind,Cabin,sans-serif;letter-spacing:0;color:#141414;
+  width:7ch;max-width:100%;flex:0 1 auto;padding:0 1px;border-bottom:1.5px dotted var(--tint-line)}
+.card-inner .namebox input.filled{border-bottom-color:transparent}
+.card-inner .namebox input::placeholder{color:color-mix(in srgb,var(--tint-line) 75%,#fff 25%);font-weight:600}
+.name-mirror{position:absolute;visibility:hidden;white-space:pre;font:700 max(1rem,7cqw)/1.1 Hind,Cabin,sans-serif}
+.namebox .spot-sx{flex:none}
+/* sigla dopo il nome: lucida, corsiva, contornata, come il logo ex */
+.card-top .spot-sx.on{background:none;border:0;box-shadow:none;padding:0 .6cqw 0 0;margin:-.4cqw 0 0 -.8cqw;height:auto;
+  filter:drop-shadow(.35cqw .3cqw 0 #2e8e85) drop-shadow(.14cqw 0 0 #15211f) drop-shadow(-.14cqw 0 0 #15211f) drop-shadow(0 .14cqw 0 #15211f) drop-shadow(0 -.14cqw 0 #15211f)}
+.card-top .spot-sx.on .word{font:italic 700 max(1.1rem,10cqw)/.9 Cabin,sans-serif;letter-spacing:-.05em;color:transparent;
+  background:linear-gradient(175deg,#ffffff 0%,#eef2f3 35%,#b9c4c7 58%,#e6ecee 78%,#97a6aa 100%);-webkit-background-clip:text;background-clip:text}
+.card-top .spot-sx.on .word.long{font-size:max(.85rem,5.4cqw)}
+/* PS: lettere piccole, numero grande e stretto; il filo argentato compare sulle carte con sigla */
+.card-inner .hp{position:relative;z-index:2;display:flex;align-items:baseline;gap:.15cqw;margin-top:.2cqw;cursor:text;color:#141414}
+.hp small{font:800 max(.55rem,2.6cqw)/1 Hind,Cabin,sans-serif;color:#141414}
+.card-inner .hp input{width:3ch;height:1.02em;font:700 max(1.05rem,9.2cqw)/1 Hind,Cabin,sans-serif;letter-spacing:-.045em;
+  text-align:left;padding:0;color:#141414;border-bottom:1.5px dotted var(--tint-line)}
+.card-inner .hp input.filled{border-bottom-color:transparent}
+.card-inner .hp input:placeholder-shown{width:2.2ch}
+.hp:not(:has(input.filled)) small{color:color-mix(in srgb,var(--tint-line) 70%,var(--ink) 30%)}
+/* angolo dei PS: sulle carte normali una zona più chiara con il bordo a onda, su quelle con sigla un fondo chiaro
+   separato da un nastro argentato con il filo colorato (misure prese sulla carta vera) */
+.corner{position:absolute;top:0;right:0;width:37%;height:13.6cqw;border-top-right-radius:1.2cqw;overflow:hidden;pointer-events:none;opacity:1}
+.corner .wave{fill:color-mix(in srgb,var(--tint-b) 75%,#fff 25%);opacity:.85}
+.corner .ribbon{display:none}
+.corner .tan{fill:color-mix(in srgb,var(--tint-a) 30%,#c09272 70%)}
+.corner .teal{fill:#3e9a92}
+.card-form:has(.spot-sx.on) .corner{width:40%;height:12.8cqw}
+.card-form:has(.spot-sx.on) .corner .wave{display:none}
+.card-form:has(.spot-sx.on) .corner .ribbon{display:inline}
+.card-top,.evolves{position:relative}
+/* grana di stampa e colore più carico a sinistra, come sulla carta */
+.card-inner::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;mix-blend-mode:multiply;opacity:.5;
   background:
-    radial-gradient(circle at 78% 30%,rgba(255,255,255,.75) 0 9%,transparent 10%),
-    linear-gradient(115deg,transparent 0 38%,rgba(255,255,255,.5) 39% 46%,transparent 47% 58%,rgba(255,255,255,.35) 59% 62%,transparent 63%),
-    linear-gradient(160deg,#b9d4e8,#dcd3ef 55%,#f5e6b3)}
-.shine{background:rgba(251,248,234,.94);border-radius:8px;padding:4px 6px 6px;box-shadow:0 1px 3px rgba(27,36,48,.2)}
-.shine .lab{font-size:.72rem;font-weight:600;color:var(--ink-soft);display:block;margin:0 0 3px 2px}
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .4 0 0 0 0 .2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.card-inner{box-shadow:inset 0 0 0 .25cqw rgba(60,50,30,.18)}
+/* Si evolve da: tondo argentato con la pre-evoluzione e striscia sotto il nome (solo disegnati: il catalogo non li registra) */
+.evolves{position:relative;height:3.6cqw;margin:-1.2cqw 0 -1.8cqw;z-index:3;pointer-events:none}
+.evo-pic{position:absolute;left:-5.6cqw;top:-5cqw;width:17cqw;height:17cqw;border-radius:50%;
+  background:radial-gradient(circle at 50% 46%,#fff 0 52%,transparent 53%),linear-gradient(160deg,#fbfbfc,#aeb3b9 55%,#e3e5e8);
+  box-shadow:0 .3cqw .6cqw rgba(27,36,48,.35)}
+.evo-pic::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:700 5cqw/1 Cabin,sans-serif;color:#c3c7cc}
+.evo-bar{position:relative;top:.6cqw;display:block;margin-left:11.4cqw;width:49cqw;padding:.4cqw 0 .4cqw 2.6cqw;font:italic 600 max(.55rem,2.6cqw)/1.2 Hind,Cabin,sans-serif;color:#2b2f35;
+  background:linear-gradient(180deg,#f4f5f6,#c9cdd2);clip-path:polygon(0 0,100% 0,94% 100%,0 100%)}
+.evo-bar i{font-style:italic;color:#8d939a}
+.card-form:has(.evolves:not([hidden])) .shine{margin-left:11cqw;max-width:calc(100% - 100px - 11cqw)}
+/* illustrazione */
+/* illustrazione: finestra con la cornice argentata sottile tra due linee scure, misurata sulla carta vera;
+   dentro, un paesaggio neutro al posto del disegno */
+.art{position:relative;flex:none;height:56.6cqw;margin:0 .3cqw 0 1.2cqw;border-radius:.2cqw;padding:1.6cqw;display:flex;flex-direction:column;align-items:flex-start;
+  box-shadow:inset 0 0 0 .16cqw rgba(40,44,50,.55),inset 0 .5cqw 1cqw rgba(27,36,48,.12),0 0 0 .2cqw #f4f5f6,0 0 0 .48cqw #b5bac0,0 0 0 .64cqw #6b7279,0 .5cqw .9cqw rgba(27,36,48,.25);
+  background:var(--land) center/cover,#dfe8e4}
+/* luccica: l'etichetta è piccola, l'effetto si vede sulla carta (holo sul disegno, reverse su tutto il resto) */
+.shine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;max-width:calc(100% - 100px);background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  border-radius:14px;padding:3px 4px 3px 9px;box-shadow:0 1px 3px rgba(27,36,48,.18);position:relative;z-index:2}
+.shine .chips span{padding:1px 8px;font-size:.74rem}
+.card-form .foil{display:none;position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;mix-blend-mode:hard-light;opacity:.42;
+  background:linear-gradient(115deg,#ff4fa8 0%,#ffd23a 16%,#46e87a 32%,#3fb6ff 48%,#a35cff 64%,#ff4fa8 80%,#ffd23a 100%) 30% 30%/220% 220%,
+    repeating-linear-gradient(115deg,rgba(255,255,255,.0) 0 1.2cqw,rgba(255,255,255,.35) 1.2cqw 1.5cqw);
+  animation:foil 7s ease-in-out infinite alternate}
+@keyframes foil{to{background-position:75% 75%,0 0}}
+.card-form[data-finish=holo] .art .foil{display:block}
+.card-form[data-finish=reverse] .card-inner>.foil{display:block;opacity:.38}
+.card-inner>:not(.foil):not(.corner):not(.art):not(.bleed){position:relative;z-index:1}
+/* figura intera: il disegno copre tutta la carta; restano solo le scritte sopra */
+.bleed{display:none;position:absolute;inset:0;border-radius:inherit;background:var(--land) center 30%/cover,#dfe8e4;z-index:0}
+.card-form[data-full="1"] .bleed{display:block}
+.card-form[data-full="1"] .art{background:none;box-shadow:none}
+.card-form[data-full="1"] .corner,.card-form[data-full="1"] .art .foil{display:none}
+.card-form[data-full="1"][data-finish=holo] .card-inner>.foil{display:block}
+.fullbtn{position:absolute;left:50%;bottom:1.4cqw;transform:translateX(-50%);z-index:2;height:28px;padding:0 10px;border-radius:999px;white-space:nowrap;
+  border:2px dashed var(--ink);background:rgba(255,255,255,.75);color:var(--ink);font-size:.74rem;font-weight:700}
+.fullbtn:hover{background:#fff}
+.fullbtn[aria-pressed=true]{border-style:solid;background:var(--ink);color:#fff}
+.card-form[data-finish=reverse] .art{z-index:2}
+.art>.foil{z-index:1}.art>.shine,.art>.spot{z-index:2}
+.card-form[data-finish=normal] .art .foil,.card-form[data-finish=normal] .card-inner>.foil{display:none}
+.shine .lab{font-size:.72rem;font-weight:700;color:var(--ink);white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .chips label{position:relative}
 .chips input{position:absolute;opacity:0;inset:0;width:auto}
 .chips span{display:block;padding:2px 9px;border:1.5px solid #b3a97f;border-radius:999px;background:var(--white);font-size:.84rem}
 .chips input:checked+span{background:var(--ink);border-color:var(--ink);color:var(--white);font-weight:600}
 .chips input:focus-visible+span{outline:3px solid var(--red);outline-offset:1px}
-.dex{display:flex;justify-content:center;gap:2.4cqw;font-size:2.3cqw;font-style:italic;margin:.6cqw 0 -.4cqw;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);padding:.3cqw 0}
+/* striscia del Pokédex: nastro argentato sotto l'illustrazione, misurato sulla carta vera */
+.dex{display:flex;justify-content:center;align-items:center;gap:1.6cqw;height:4.6cqw;margin:-1.3cqw -1.7cqw -1.1cqw -1.8cqw;padding:.6cqw 3cqw 0 2cqw;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 20' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fbfbfc'/%3E%3Cstop offset='.45' stop-color='%23dfe2e5'/%3E%3Cstop offset='.8' stop-color='%23b3b8be'/%3E%3Cstop offset='1' stop-color='%23878d94'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10 1 H520 C528 1 534 0 539 0 C536 3 532 7 529 11 C527 15 524 19 518 19 H10 A9 9 0 0 1 10 1 Z' fill='url(%23g)' stroke='%237a8188' stroke-width='.8'/%3E%3Crect x='13' y='4' width='500' height='11' rx='5.5' fill='none' stroke='%23ffffff' stroke-opacity='.85' stroke-width='.8' stroke-dasharray='1.2 1.6'/%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 .2cqw .2cqw rgba(27,36,48,.25));
+  font:400 max(.5rem,2.6cqw)/1 Hind,Cabin,sans-serif;color:#2b2f35;white-space:nowrap}
+.dex .deco{color:#6d737a;opacity:1}
+.dex label{display:flex;align-items:baseline;gap:.3cqw;font-weight:400}
+.card-inner .dex input{width:4.4ch;height:1.15em;font:inherit;color:#2b2f35;padding:0;border-bottom:1px dotted #8d939a}
+.card-inner .dex input.filled{border-bottom-color:transparent}
+.card-inner .dex input::placeholder{color:#8d939a}
 
 /* punti dove può esserci un simbolo: vuoti dicono cosa aggiungere, pieni mostrano il simbolo */
 .spot{--cut:var(--paper);display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;min-width:28px;padding:0 9px;border-radius:999px;white-space:nowrap;
@@ -123,23 +222,33 @@ h2{font-size:1rem;font-weight:600;margin:0}
   box-shadow:0 2px 6px -2px rgba(27,36,48,.7)}
 .spot img{width:20px;height:20px;object-fit:contain;flex:none}
 .spot.on img{background:var(--white);border-radius:5px;padding:1px}
-.art .spot{position:absolute;bottom:-14px;z-index:2}
-.art .spot-bl{left:6px}
-.art .spot-br{right:6px}
+.art .spot{position:absolute;bottom:1.4cqw;z-index:2}
+.art .spot-bl{left:1.4cqw}
+.art .spot-br{right:1.4cqw}
 .art .spot-pt{top:2cqw;bottom:auto;right:2cqw}
 /* tipo: un cerchio come il simbolo Energia */
-.spot-ty{width:9cqw;height:9cqw;min-width:30px;min-height:30px;max-width:40px;max-height:40px;padding:0;border-radius:50%;font-size:.62rem}
+.spot-ty{width:7.2cqw;height:7.2cqw;min-width:26px;min-height:26px;padding:0;border-radius:50%;font-size:1rem;
+  background:radial-gradient(circle at 35% 30%,#fff,#e4e0d4);color:color-mix(in srgb,var(--tint-line) 60%,var(--ink) 40%)}
 .spot-ty.on{background:none;border:0;box-shadow:none;padding:0}
 .spot-ty.on img{width:100%;height:100%;background:none;padding:0;border-radius:50%;box-shadow:0 1px 3px rgba(27,36,48,.5)}
-.spot-ty.on .energy{box-shadow:inset 0 -2px 0 rgba(27,36,48,.25),0 1px 3px rgba(27,36,48,.5)}
+.spot-ty{position:relative;z-index:2}
+.spot-ty.on .energy{box-shadow:inset 0 0 0 .6cqw color-mix(in srgb,var(--c) 50%,#ffe9a8 50%),inset 0 -.9cqw 1.2cqw rgba(0,0,0,.22),0 .25cqw .5cqw rgba(27,36,48,.35)}
+.spot-ty.on .energy::before{content:"";position:absolute;inset:8% 18% 52%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,0));z-index:1}
+.spot-ty.on .energy.glyph::after{background:#151515;inset:15%}
+.card-form[data-type=darkness] .spot-ty.on .energy.glyph::after{background:#f2f2f2}
+/* Oscurità: sfera scura con il disegno chiaro, come sulle carte vere (vale ovunque compaia: in alto, attacchi, debolezza) */
+.card-form .energy[data-t=darkness]{background-color:#1f2b2d}
+.card-form .energy[data-t=darkness].glyph::after{background:#e9efef}
 .spot-sx{height:24px;padding:0 7px;font-size:.72rem}
 .spot-cl{padding:0 7px;flex:none}
-.spot-sx.on{background:none;color:var(--ink);border:0;box-shadow:none;padding:0 2px}
 .spot-sx .word{font-weight:800;font-style:italic;font-size:1rem;letter-spacing:-.02em}
 
 /* attacchi e debolezze: disegnati come sulla carta, non si compilano */
-.moves{display:flex;flex-direction:column;gap:1.8cqw;padding-top:3cqw}
-.move{display:grid;grid-template-columns:13cqw minmax(0,1fr) auto;gap:2cqw;align-items:center}
+/* attacchi: costo in Energie a sinistra, nome sempre allo stesso punto, danno a destra, testo sotto;
+   il blocco sta al centro tra la striscia del Pokédex e la debolezza (misure della carta vera). Solo disegnati:
+   il catalogo non registra gli attacchi */
+.moves{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:8.3cqw;padding:0}
+.move{display:grid;grid-template-columns:25.6cqw minmax(0,1fr) auto;column-gap:1.8cqw;align-items:center;padding:0 1.7cqw 0 1cqw}
 .cost{display:flex;gap:.6cqw}
 .energy{position:relative;display:inline-block;flex:none;width:4.2cqw;height:4.2cqw;border-radius:50%;background:var(--c,#d9d2b4) center/cover no-repeat;
   box-shadow:inset 0 -1px 0 rgba(27,36,48,.25),0 1px 1px rgba(27,36,48,.25)}
@@ -147,24 +256,76 @@ h2{font-size:1rem;font-weight:600;margin:0}
   -webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 .energy.big{width:100%;height:100%}
 .stamp-menu .glyph .energy{width:30px;height:30px}
-.move b{height:1.8cqw;border-radius:2cqw;background:currentColor;opacity:.45;max-width:70%}
-.move em{font-style:normal;font-weight:700;font-size:3.6cqw}
-.wrr{display:flex;justify-content:space-between;gap:2cqw;font-size:2.4cqw;border-top:1px solid rgba(27,36,48,.14);padding-top:1.2cqw;margin-top:auto}
-.wrr span{display:flex;align-items:center;gap:.8cqw}
-.wrr .energy{width:3.4cqw;height:3.4cqw}
+.moves .energy{width:5.9cqw;height:5.9cqw;box-shadow:inset 0 0 0 .35cqw color-mix(in srgb,var(--c) 55%,#fff 45%),0 .15cqw .3cqw rgba(27,36,48,.3)}
+.moves .energy.glyph::after{background:#151515;inset:17%}
+.card-form[data-type=darkness] .moves .energy[data-e=type].glyph::after{background:#f2f2f2}
+.mname{font:700 max(.8rem,5.9cqw)/1 Hind,Cabin,sans-serif;color:color-mix(in srgb,var(--tint-line) 55%,transparent);letter-spacing:-.005em}
+.move em{font:700 max(.8rem,6cqw)/1 Hind,Cabin,sans-serif;font-style:normal;color:color-mix(in srgb,var(--tint-line) 55%,transparent);letter-spacing:.04em}
+.mtext{grid-column:1/-1;margin:1.9cqw 0 0 .7cqw;display:flex;flex-direction:column;gap:2.4cqw}
+.mtext span{display:block;height:1.6cqw;border-radius:1cqw;background:color-mix(in srgb,var(--tint-line) 30%,transparent)}
+/* debolezza, resistenza, ritirata: due fili argentati con il ricciolo a S al centro, scritte alle posizioni della carta vera.
+   Solo disegnati: il catalogo non registra questi dati */
+.wrr{position:relative;flex:none;height:6.7cqw;margin:0 -1.7cqw 0 -1.5cqw;font:700 max(.5rem,2.25cqw)/1 Hind,Cabin,sans-serif;color:#191919;opacity:1}
+.wrr-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wrr>span,.wrr>.sep{position:absolute;top:57%;transform:translateY(-50%);display:flex;align-items:center;gap:1cqw;white-space:nowrap}
+.wrr .w{left:.2%}.wrr .r{left:28.7%}.wrr .rt{left:63.4%;gap:3.8cqw}
+.wrr .sep{left:26%;width:.4cqw;height:3.1cqw;border-radius:.2cqw;background:linear-gradient(90deg,#8d939a,#f1f2f3 50%,#8d939a)}
+.wrr b{display:flex;align-items:baseline;gap:.9cqw;margin-left:.5cqw;font:600 max(.7rem,4.6cqw)/1 Hind,Cabin,sans-serif}
+.wrr b small{font:700 max(.6rem,4cqw)/1 Hind,Cabin,sans-serif}
+.wrr .energy{width:4cqw;height:4cqw;box-shadow:inset 0 0 0 .3cqw color-mix(in srgb,var(--c) 55%,#fff 45%),inset 0 -.4cqw .5cqw rgba(0,0,0,.2),0 .15cqw .2cqw rgba(27,36,48,.35)}
+.wrr .energy.glyph::after{background:#151515;inset:15%}
+.wrr .energy[data-e=colorless]{box-shadow:inset 0 0 0 .3cqw #a9aeb3,inset 0 -.4cqw .5cqw rgba(0,0,0,.22),0 .15cqw .2cqw rgba(27,36,48,.35)}
+.wrr .energy[data-e=colorless].glyph::after{inset:11%}
+.wrr .rc{display:flex;gap:.7cqw}
 
 /* in basso: illustratore, poi sigla, lingua, numero e rarità, come sulle carte dal 2023 */
-.foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6cqw 1.6cqw;align-items:center}
-.foot .foot-row{grid-column:1/-1}
-.illus{font-size:2.3cqw;font-style:italic;display:block}
-.spot-cr{height:24px;padding:0 8px;font-size:.72rem;justify-self:end}
-.foot-row{display:flex;align-items:center;gap:1.4cqw;min-width:0}
-.reg{display:grid;place-items:center;width:4.6cqw;height:5.2cqw;border-radius:1cqw;background:currentColor;font-size:3.2cqw;font-weight:800}
-.reg b{color:var(--paper)}
-.foot select{font-size:.8rem;font-weight:700;padding:2px 0;cursor:pointer;width:auto;max-width:58px;flex:none}
-.numrow{display:flex;align-items:center;gap:1px;flex:none}
-.numrow b{font-size:1rem;color:var(--ink-soft)}
-.numrow input{text-align:center;width:2.7em;font-size:.92rem}
+/* parte in basso, misurata sulla carta vera: a sinistra illustratore, poi riquadro bianco della lettera,
+   riquadro nero con espansione e lingua, numero in grassetto corsivo e rarità; a destra la descrizione del Pokédex;
+   sotto, sulla cornice, la riga © con l'anno */
+.foot{flex:none;height:10.6cqw;margin:-.2cqw -.6cqw 0 -.4cqw;display:flex;justify-content:space-between;align-items:flex-end;gap:2cqw;padding-bottom:.2cqw}
+.foot-l{display:flex;flex-direction:column;gap:.5cqw;min-width:0;margin-bottom:.6cqw}
+.illus{display:flex;align-items:baseline;gap:.6cqw;font:italic 700 max(.5rem,2.25cqw)/1 Hind,Cabin,sans-serif;color:#191919;white-space:nowrap}
+.card-inner .illus input{font:inherit;height:1.15em;line-height:1;width:24cqw;padding:0;color:#191919;border-bottom:1px dotted var(--tint-line)}
+.card-inner .illus input.filled{border-bottom-color:transparent}
+.foot-row{display:flex;align-items:center;gap:.9cqw;min-width:0}
+.card-inner select.reg{appearance:none;-webkit-appearance:none;width:max(10px,2.4cqw);height:max(12px,3.1cqw);padding:0;text-align:center;text-align-last:center;cursor:pointer;
+  font:700 max(.45rem,2.3cqw)/1 Hind,Cabin,sans-serif;color:#151515;background:#fff;border:1.5px solid #151515;border-radius:.6cqw;box-shadow:0 0 0 .15cqw rgba(255,255,255,.6)}
+.card-inner select.reg:not(.filled){border-style:dashed;color:#8d939a}
+.setbox{display:flex;align-items:center;gap:.4cqw;height:max(12px,3.1cqw);padding:0 .9cqw;border-radius:.7cqw;background:#161616;
+  box-shadow:inset 0 0 0 .2cqw #161616,inset 0 0 0 .32cqw #c9b98a;color:#fff;min-width:0}
+.card-inner .setbox .set-pick{height:100%;max-width:none;padding:0;border:0;background:none;border-radius:0;color:#fff;font:700 max(.45rem,2.6cqw)/1 "Cabin Condensed",Cabin,sans-serif;letter-spacing:-.01em;text-transform:uppercase}
+.card-inner .setbox .set-pick img{width:max(14px,2.6cqw);height:max(14px,2.6cqw);filter:invert(1) brightness(2)}
+.card-inner .setbox .set-pick:not(.filled){color:#cfd3d7;font-weight:600;text-transform:none}
+.card-inner .setbox select{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;color:#fff;cursor:pointer;width:auto;max-width:none;
+  font:700 max(.45rem,1.7cqw)/1 "Cabin Condensed",Cabin,sans-serif;align-self:flex-end;margin-bottom:.5cqw}
+.card-inner .setbox select:not(.filled){color:#9aa0a6}
+.setbox select option,.copy select option,select.reg option{color:#151515;background:#fff}
+.numrow{display:flex;align-items:baseline;gap:0;flex:none;margin-left:.6cqw}
+.card-inner .numrow input{width:2.9ch;padding:0;text-align:right;font:italic 700 max(.5rem,2.75cqw)/1 Hind,Cabin,sans-serif;color:#191919;border-bottom:1px dotted var(--tint-line)}
+.card-inner .numrow input+b+input{text-align:left}
+.card-inner .numrow input.filled{border-bottom-color:transparent}
+.numrow b{font:italic 700 max(.5rem,2.75cqw)/1 Hind,Cabin,sans-serif;color:#191919;margin:0 .15cqw 0 .3cqw}
+.foot .spot-cl{height:max(12px,3.1cqw);min-width:max(12px,3.1cqw);padding:0 max(4px,.8cqw);font-size:max(.55rem,2.2cqw);border-width:1.5px}
+.foot .spot-cl.on{border:0;background:none;padding:0}
+.foot-r{display:flex;flex-direction:column;align-items:flex-end;align-self:stretch;gap:.6cqw;flex:1 1 auto;min-width:0;padding-top:2.6cqw}
+.foot .spot-cr{margin-top:auto;height:max(12px,3.1cqw);padding:0 max(5px,1.2cqw);font-size:max(.55rem,2.2cqw);border-width:1.5px}
+.flavor{order:-1;display:flex;flex-direction:column;align-items:flex-end;gap:1.9cqw;width:min(48cqw,100%);margin:0}
+.flavor span{display:block;height:1.3cqw;border-radius:1cqw;background:color-mix(in srgb,var(--tint-line) 30%,transparent)}
+/* bordo: argento (da Scarlatto e Violetto) o giallo (carte più vecchie); si sceglie toccando "Bordo?" sulla cornice */
+.card-form[data-border=yellow]{background:linear-gradient(135deg,#f6d955 0%,#fbe36a 22%,#e9bf22 48%,#f7d64a 70%,#dcae18 100%)}
+.card-form[data-border=yellow] .copy,.card-form[data-border=yellow] .copy select{color:#3b3210}
+.borderbtn{position:absolute;left:5%;bottom:.15%;z-index:3;display:flex;align-items:center;gap:.6cqw;padding:.2cqw .6cqw;border:0;background:none;cursor:pointer;
+  font:600 max(.45rem,1.75cqw)/1 Hind,Cabin,sans-serif;color:#33383e;border-bottom:1px dotted #6b7279}
+.borderbtn i{width:2cqw;height:2cqw;min-width:8px;min-height:8px;border-radius:50%;border:1px solid rgba(0,0,0,.35);background:conic-gradient(#f2d34a 0 50%,#c7cbd0 0)}
+.borderbtn[data-v=silver] i{background:#c7cbd0}.borderbtn[data-v=yellow] i{background:#f2d34a}
+.borderbtn[data-v]{border-bottom-color:transparent}
+/* riga © sulla cornice argentata */
+.copy{position:absolute;left:0;right:0;bottom:.55%;display:flex;justify-content:center;align-items:baseline;gap:0;z-index:2;
+  font:500 max(.42rem,1.75cqw)/1 Hind,Cabin,sans-serif;color:#33383e;white-space:nowrap}
+.card-form .copy select{appearance:none;-webkit-appearance:none;border:0;padding:0;background:none;width:2.3em;max-width:none;cursor:pointer;text-align:center;text-align-last:center;
+  font:inherit;color:#33383e;border-bottom:1px dotted #6b7279}
+.card-form .copy select.filled{border-bottom-color:transparent}
+.copy span+select+span{margin-left:.25cqw}
 
 .stamp-menu{--cut:var(--white);position:absolute;inset:11% 3% 3% 3%;z-index:5;background:var(--white);border:2px solid var(--ink);border-radius:12px;
   display:flex;flex-direction:column;box-shadow:0 14px 30px -10px rgba(27,36,48,.75);overflow:hidden}
@@ -180,6 +341,12 @@ h2{font-size:1rem;font-weight:600;margin:0}
 .stamp-menu li button[aria-pressed=true] .glyph{background:rgba(255,255,255,.14)}
 .stamp-menu .glyph svg{width:26px;height:26px}
 .stamp-menu .glyph img{width:30px;height:30px;object-fit:contain}
+/* sfere Energia nel menu: colore del tipo e disegno scuro come sulla carta (la classe "glyph" della sfera
+   non deve prendere lo sfondo grigio del riquadro) */
+.stamp-menu .energy.glyph,.stamp-menu .energy{background-color:var(--c);border-radius:50%;
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 55%,#fff 45%),inset 0 -3px 4px rgba(0,0,0,.18),0 1px 2px rgba(27,36,48,.3)}
+.stamp-menu .energy.glyph::after{background:#151515;inset:16%}
+.stamp-menu .energy[data-t=darkness].glyph::after{background:#e9efef}
 .stamp-menu li button[aria-pressed=true] .glyph img{background:var(--white);border-radius:6px;padding:1px}
 .stamp-menu .glyph .word{font-weight:800;font-style:italic;font-size:1.05rem;letter-spacing:-.02em}
 .stamp-menu .glyph .word.long,.spot-sx .word.long{font-size:.7rem;letter-spacing:-.03em}
@@ -304,7 +471,7 @@ dialog::backdrop{background:rgba(27,36,48,.6)}
 .btn{border:2px solid var(--ink);background:var(--white);border-radius:999px;padding:7px 14px;font-weight:600;text-decoration:none;color:var(--ink)}
 .btn.primary{background:var(--ink);color:var(--white)}
 .saved{color:var(--ink-soft);font-size:.9rem;margin:0}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -326,15 +493,32 @@ dialog::backdrop{background:rgba(27,36,48,.6)}
     <p class="anatomy-hint">Oppure scrivi sulla carta: ogni dato sta dove lo trovi su quella vera. I riquadri tratteggiati aprono i simboli.</p>
     <form class="card-form" id="form" autocomplete="off" onsubmit="return false">
       <div class="card-inner">
+        <span class="bleed" aria-hidden="true"></span>
+        <svg class="corner deco" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="rib" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f969d"/><stop offset=".35" stop-color="#f7f8f9"/><stop offset=".7" stop-color="#c3c8cd"/><stop offset="1" stop-color="#7d858c"/></linearGradient>
+          </defs>
+          <path class="wave" d="M31 0 C29 7 25 12 18 15 C9 19 7 27 3 40 L100 40 L100 0 Z"/>
+          <g class="ribbon">
+            <path class="tan" d="M41.5 0 C36 10 31 22 23 30 C18 35 12 38 6 40 L100 40 L100 0 Z"/>
+            <path class="teal" d="M40 0 C34 10 29 22 21 30 C16 35 10 38 4 40 L6 40 C12 38 18 35 23 30 C31 22 36 10 41.5 0 Z"/>
+            <path fill="url(#rib)" d="M28 0 C25 12 20 24 10 32 C6 35 3 37 0 38 L4 40 C10 38 16 35 21 30 C29 22 34 10 40 0 Z"/>
+          </g>
+        </svg>
+        <span class="foil" aria-hidden="true"></span>
         <div class="card-top">
-          <span class="stage deco" aria-hidden="true">BASE</span>
-          <input id="f-name" name="name" placeholder="Nome" aria-label="Nome della carta">
-          <button type="button" class="spot spot-sx" data-spot="sx" data-empty="ex·V" aria-haspopup="true"></button>
-          <span class="hp deco" aria-hidden="true"><small>PS</small>···</span>
-          <button type="button" class="spot spot-ty" data-spot="ty" data-empty="tipo" aria-haspopup="true"></button>
+          <span class="stage-tab"><select id="f-stage" name="stage" class="stage" aria-label="Stadio, scritto in alto a sinistra"></select></span>
+          <span class="namebox">
+            <input id="f-name" name="name" placeholder="Nome" aria-label="Nome della carta">
+            <button type="button" class="spot spot-sx" data-spot="sx" data-empty="ex·V" aria-haspopup="true"></button>
+          </span>
+          <label class="hp"><small>PS</small><input id="f-hp" name="hp" inputmode="numeric" maxlength="3" placeholder="···" aria-label="Punti salute (PS)"></label>
+          <button type="button" class="spot spot-ty" data-spot="ty" data-empty="?" aria-haspopup="true"></button>
         </div>
+        <div class="evolves" id="evolves" aria-hidden="true" hidden><span class="evo-pic"></span><span class="evo-bar">Si evolve da <i>··········</i></span></div>
 
         <div class="art">
+          <span class="foil" aria-hidden="true"></span>
           <div class="shine">
             <span class="lab">Luccica?</span>
             <div class="chips" role="radiogroup" aria-label="Finitura">
@@ -345,38 +529,74 @@ dialog::backdrop{background:rgba(27,36,48,.6)}
             </div>
           </div>
           <button type="button" class="spot spot-pt" data-spot="pt" data-empty="motivo" aria-haspopup="true"></button>
+          <button type="button" class="fullbtn" id="f-full" aria-pressed="false" title="Il disegno copre tutta la carta (Ultra Rare, Illustrazioni Rare e superiori)">⤢ Figura intera</button>
           <button type="button" class="spot spot-bl" data-spot="bl" data-empty="simbolo" aria-haspopup="true"></button>
           <button type="button" class="spot spot-br" data-spot="br" data-empty="simbolo" aria-haspopup="true"></button>
         </div>
-        <div class="dex deco" aria-hidden="true"><span>N.° ····</span><span>Pokémon ········</span><span>Alt. ···</span></div>
+        <div class="dex">
+          <label>N. <input id="f-dex" name="dex" inputmode="numeric" maxlength="4" placeholder="····" aria-label="Numero del Pokédex nazionale"></label>
+          <span class="deco" aria-hidden="true">Pokémon ·········</span>
+          <span class="deco" aria-hidden="true">Altezza: ···</span>
+          <span class="deco" aria-hidden="true">Peso: ···</span>
+        </div>
 
         <div class="moves deco" aria-hidden="true">
-          <div class="move"><span class="cost"><i class="energy" data-e="type"></i><i class="energy" data-e="colorless"></i></span><b style="width:58%"></b><em>··</em></div>
-          <div class="move"><span class="cost"><i class="energy" data-e="type"></i><i class="energy" data-e="type"></i><i class="energy" data-e="colorless"></i></span><b style="width:44%"></b><em>···</em></div>
+          <div class="move">
+            <span class="cost"><i class="energy" data-e="type"></i></span><b class="mname">Attacco</b><em></em>
+            <p class="mtext"><span style="width:98%"></span><span style="width:84%"></span></p>
+          </div>
+          <div class="move">
+            <span class="cost"><i class="energy" data-e="type"></i><i class="energy" data-e="type"></i><i class="energy" data-e="colorless"></i></span><b class="mname">Attacco</b><em>··</em>
+          </div>
         </div>
         <div class="wrr deco" aria-hidden="true">
-          <span>debolezza <i class="energy" data-e="weak"></i>×2</span>
-          <span>resistenza</span>
-          <span>ritirata <i class="energy" data-e="colorless"></i><i class="energy" data-e="colorless"></i></span>
+          <svg class="wrr-lines" viewBox="0 0 538 34" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#eef0f2"/><stop offset=".65" stop-color="#b9bec4"/><stop offset="1" stop-color="#6c737a"/></linearGradient>
+              <linearGradient id="ws" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8a9198"/><stop offset=".35" stop-color="#f4f5f6"/><stop offset=".6" stop-color="#d4d8dc"/><stop offset="1" stop-color="#9ba1a8"/></linearGradient>
+              <filter id="wsh" x="-5%" y="-30%" width="110%" height="180%"><feDropShadow dx=".4" dy=".9" stdDeviation=".5" flood-color="#3a2a00" flood-opacity=".35"/></filter>
+            </defs>
+            <g fill="url(#wl)" filter="url(#wsh)">
+              <path d="M2.3 0 H314 L311 4.6 H2.3 A2.3 2.3 0 0 1 2.3 0 Z"/>
+              <path d="M328 0 H538 L535 4.6 H325 Z"/>
+              <path d="M2.3 29.4 H300 L297 34 H2.3 A2.3 2.3 0 0 1 2.3 29.4 Z"/>
+              <path d="M316 29.4 H538 L535 34 H313 Z"/>
+            </g>
+            <path filter="url(#wsh)" fill="url(#ws)" d="M290 33.6 C297 32.6 302 29.5 306 24.5 C310 18 313.5 10.5 319.5 7.6 C323 6 326.5 5.6 331 5.6 L337.5 5.6 C331 6.4 328 9 324.5 13.6 C321 20.5 316 28.5 307 32.5 C303.5 33.8 299.5 34.2 296 34.2 Z"/>
+          </svg>
+          <span class="w">debolezza <i class="energy" data-e="weak"></i><b><small>×</small>2</b></span>
+          <i class="sep"></i>
+          <span class="r">resistenza</span>
+          <span class="rt">ritirata <span class="rc"><i class="energy" data-e="colorless"></i></span></span>
         </div>
 
         <div class="foot">
-          <span class="illus deco" aria-hidden="true">Illus. ··········</span>
-          <button type="button" class="spot spot-cr" data-spot="cr" data-empty="sagoma" aria-haspopup="true"></button>
-          <div class="foot-row">
-              <span class="reg deco" aria-hidden="true"><b>G</b></span>
-              <input id="f-set" name="set" type="hidden">
-              <button type="button" class="set-pick" id="setpick" aria-haspopup="true"></button>
-              <select id="f-lang" name="lang" aria-label="Lingua della carta"></select>
+          <div class="foot-l">
+            <label class="illus">Ill. <input id="f-illus" name="illus" list="illus-list" autocomplete="off" placeholder="··········" aria-label="Illustratore, scritto dopo «Ill.»"></label>
+            <datalist id="illus-list"></datalist>
+            <div class="foot-row">
+              <select id="f-reg" name="reg" class="reg" aria-label="Lettera di regolamento nel riquadro bianco"></select>
+              <span class="setbox">
+                <input id="f-set" name="set" type="hidden">
+                <button type="button" class="set-pick" id="setpick" aria-haspopup="true"></button>
+                <select id="f-lang" name="lang" aria-label="Lingua della carta"></select>
+              </span>
               <span class="numrow">
                 <input id="f-num" name="num" aria-label="Numero della carta" placeholder="001" inputmode="text">
                 <b>/</b>
                 <input id="f-den" name="den" aria-label="Totale dell'espansione" placeholder="198" inputmode="numeric">
               </span>
               <button type="button" class="spot spot-cl" data-spot="cl" data-empty="★" aria-haspopup="true"></button>
+            </div>
+          </div>
+          <div class="foot-r">
+            <button type="button" class="spot spot-cr" data-spot="cr" data-empty="sagoma" aria-haspopup="true"></button>
+            <p class="flavor deco" aria-hidden="true"><span style="width:100%"></span><span style="width:74%"></span></p>
           </div>
         </div>
       </div>
+      <button type="button" class="borderbtn" id="f-border" aria-label="Colore del bordo: non so"><i></i><span>Bordo?</span></button>
+      <div class="copy"><span>©</span><select id="f-year" name="year" aria-label="Anno nella riga © in fondo alla carta"></select><span>Pokémon/Nintendo/Creatures/GAME FREAK</span></div>
       <div class="stamp-menu" id="stampmenu" role="dialog" aria-label="Simbolo sulla carta" hidden></div>
       <div class="stamp-menu" id="setmenu" role="dialog" aria-label="Espansione" hidden>
         <header><span>Che simbolo ha l'espansione?</span><button type="button" class="btn primary" id="setdone">Fatto</button></header>
@@ -419,7 +639,11 @@ dialog::backdrop{background:rgba(27,36,48,.6)}
 const API = "https://pokemon-catalog-zeta.vercel.app/api/catalog-db/rest/v1";
 // Il catalogo è su Turso: le letture passano dall'API pubblica del sito, che non richiede chiavi.
 const KEY = "catalog-public";
-const PAGE = 200;            // stampe lette per ricerca
+const PAGE = 200;
+/* stadi come sono scritti sulla carta (chiave dell'akinator, testo sulla pillola, parola per il testo) */
+const STAGES = [["basic","Base","base"],["stage1","Fase1","fase1"],["stage2","Fase2","fase2"],["mega","Mega","mega"],
+  ["vmax","VMAX","vmax"],["vstar","V ASTRO","vastro"],["break","BREAK","break"],["levelup","LV.X","lvx"],
+  ["vunion","V-UNION","vunion"],["restored","Ricreato","ricreato"]];            // stampe lette per ricerca
 const HISTORY_KEY = "ricercadb.ultimi";
 const HISTORY_MAX = 60;
 
@@ -655,9 +879,22 @@ let stamps = new Map();
 /* ---------- elementi ---------- */
 const $ = id => document.getElementById(id);
 const q = $("q"), form = $("form"), grid = $("grid"), count = $("count"), strip = $("strip"), dlg = $("dlg");
-const F = {name: $("f-name"), set: $("f-set"), num: $("f-num"), den: $("f-den"), lang: $("f-lang")};
+const BORDER = $("f-border"), BORDER_TXT = {"": "Bordo?", silver: "Bordo argento", yellow: "Bordo giallo"};
+const setBorder = v => { if (v) BORDER.dataset.v = v; else delete BORDER.dataset.v; BORDER.lastElementChild.textContent = BORDER_TXT[v || ""];
+  BORDER.setAttribute("aria-label", "Colore del bordo: " + (v === "silver" ? "argento" : v === "yellow" ? "giallo" : "non so") + ". Tocca per cambiare"); };
+BORDER.addEventListener("click", () => { setBorder({"": "silver", silver: "yellow", yellow: ""}[BORDER.dataset.v || ""]); fieldsChanged(); });
+const FULL = $("f-full");
+FULL.addEventListener("click", () => { FULL.setAttribute("aria-pressed", FULL.getAttribute("aria-pressed") === "true" ? "false" : "true"); fieldsChanged(); });
+const F = {name: $("f-name"), set: $("f-set"), num: $("f-num"), den: $("f-den"), lang: $("f-lang"), stage: $("f-stage"), hp: $("f-hp"), dex: $("f-dex"),
+  illus: $("f-illus"), reg: $("f-reg"), year: $("f-year")};
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
+F.stage.append(new Option("stadio", ""));
+for (const [key, label] of STAGES) F.stage.append(new Option(label, key));
+F.reg.append(new Option("?", ""));
+for (const l of "ABCDEFGHIJ") F.reg.append(new Option(l, l));
+F.year.append(new Option("····", ""));
+for (let y = new Date().getFullYear(); y >= 1996; y--) F.year.append(new Option(String(y), String(y)));
 F.lang.append(new Option("lingua", ""));
 for (const [code, label, , , short] of LANGS) { const o = new Option(short, code); o.title = label; F.lang.append(o); }
 
@@ -671,24 +908,48 @@ function readFields() {
     name: F.name.value.trim(), set: F.set.value.trim(), setId,
     num: F.num.value.trim(), den: F.den.value.trim(),
     lang: F.lang.value, finish: form.elements.finish.value,
+    stage: F.stage.value, hp: F.hp.value.replace(/\D/g, ""), full: FULL.getAttribute("aria-pressed") === "true",
+    dex: F.dex.value.replace(/\D/g, "").replace(/^0+(?=\d)/, ""),
+    illus: F.illus.value.trim(), reg: F.reg.value, year: F.year.value, border: BORDER.dataset.v || "",
     stamps: STAMPS.filter(x => stamps.has(x.id)).map(x => ({id: x.id, yr: stamps.get(x.id)})),
   };
 }
 function writeFields(s) {
   F.name.value = s.name; F.set.value = s.set; setId = s.setId || ""; F.num.value = s.num; F.den.value = s.den;
-  F.lang.value = s.lang;
+  F.lang.value = s.lang; F.stage.value = s.stage || ""; F.hp.value = s.hp || "";
+  FULL.setAttribute("aria-pressed", s.full ? "true" : "false"); F.dex.value = s.dex ? s.dex.padStart(4, "0") : "";
+  F.illus.value = s.illus || ""; F.reg.value = s.reg || ""; F.year.value = s.year || ""; setBorder(s.border || "");
   for (const r of form.elements.finish) r.checked = r.value === s.finish;
   stamps = new Map(s.stamps.map(x => [x.id, x.yr])); renderSpots();
   markFilled();
 }
 function markFilled() {
   for (const input of Object.values(F)) input.classList.toggle("filled", !!input.value);
-  renderSetPick();
+  renderSetPick(); fitName();
+  form.dataset.finish = form.elements.finish.value;
+  form.dataset.full = FULL.getAttribute("aria-pressed") === "true" ? "1" : "";
+  if (BORDER.dataset.v === "yellow") form.dataset.border = "yellow"; else delete form.dataset.border;
+  const guess = AK.state === "ready" && F.name.value.trim() ? speciesOfText(F.name.value) : 0;
+  F.dex.placeholder = guess ? String(guess).padStart(4, "0") : "····";
+  $("evolves").hidden = !/^stage[12]$/.test(F.stage.value);
 }
+
+/* il campo del nome è largo quanto quello che c'è scritto, così la sigla (ex, V…) lo segue come sulla carta */
+const nameMirror = document.createElement("span");
+nameMirror.className = "name-mirror"; nameMirror.setAttribute("aria-hidden", "true");
+F.name.after(nameMirror);
+function fitName() {
+  nameMirror.textContent = F.name.value || F.name.placeholder;
+  F.name.style.width = Math.ceil(nameMirror.getBoundingClientRect().width + 3) + "px";
+  F.dex.style.width = "";
+  F.hp.style.width = F.hp.value ? (F.hp.value.length * .5 + .04).toFixed(2) + "em" : "";
+}
+window.addEventListener("resize", fitName);
+if (document.fonts) document.fonts.ready.then(fitName);
 
 /* testo libero -> campi */
 function parseText(text) {
-  const s = {name: "", set: "", setId: "", num: "", den: "", lang: "", finish: "", stamps: []};
+  const s = {name: "", set: "", setId: "", num: "", den: "", lang: "", finish: "", stage: "", hp: "", full: false, dex: "", illus: "", reg: "", year: "", border: "", stamps: []};
   let rest = text;
   const slash = rest.match(/([a-z]*\d+[a-z]*)\s*\/\s*(\d+)/i);
   if (slash) { s.num = slash[1]; s.den = slash[2]; rest = rest.replace(slash[0], " "); }
@@ -702,6 +963,17 @@ function parseText(text) {
       if (!s.stamps.some(x => x.id === stamp.id)) s.stamps.push({id: stamp.id, yr});
       continue;
     }
+    if (t === "figuraintera" || t === "fullart") { s.full = true; continue; }
+    const il = t.match(/^ill:(.+)$/); if (il) { s.illus = il[1].replace(/-/g, " "); continue; }
+    const rg = t.match(/^reg([a-j])$/); if (rg) { s.reg = rg[1].toUpperCase(); continue; }
+    const yr = t.match(/^©((?:19|20)\d\d)$/); if (yr) { s.year = yr[1]; continue; }
+    if (t === "bordogiallo" || t === "bordoargento") { s.border = t === "bordogiallo" ? "yellow" : "silver"; continue; }
+    const dx = t.match(/^n\.?0*(\d{1,4})$/);
+    if (!s.dex && dx && +dx[1] > 0 && +dx[1] < 1200) { s.dex = dx[1]; continue; }
+    const hp = t.match(/^(?:ps(\d{2,3})|(\d{2,3})ps)$/);
+    if (!s.hp && hp) { s.hp = hp[1] || hp[2]; continue; }
+    const stg = t.match(/^stadio(.+)$/) || t.match(/^(fase[12])$/);
+    if (!s.stage && stg && STAGES.some(x => x[2] === stg[1])) { s.stage = STAGES.find(x => x[2] === stg[1])[0]; continue; }
     if (!s.lang && LANG_WORD.has(t)) { s.lang = LANG_WORD.get(t); continue; }
     if (!s.finish && FINISH_WORD.has(t)) { s.finish = FINISH_WORD.get(t); continue; }
     if (!s.num && /^\d{1,3}[a-z]?$/i.test(t)) { s.num = raw; continue; }
@@ -717,7 +989,8 @@ function parseText(text) {
 function composeText(s) {
   const lang = LANGS.find(l => l[0] === s.lang);
   return [s.name, s.setId || s.set, s.num && s.den ? s.num + "/" + s.den : s.num || (s.den && "/" + s.den),
-    lang && lang[2], FINISH_OUT[s.finish], ...s.stamps.map(x => STAMP.get(x.id).word + x.yr)].filter(Boolean).join(" ");
+    lang && lang[2], FINISH_OUT[s.finish], s.stage && "stadio" + STAGES.find(x => x[0] === s.stage)[2], s.hp && "ps" + s.hp, s.full && "figuraintera", s.dex && "n" + s.dex.padStart(4, "0"),
+    s.illus && "ill:" + foldAk(s.illus).trim().replace(/\s+/g, "-"), s.reg && "reg" + s.reg.toLowerCase(), s.year && "©" + s.year, s.border && (s.border === "yellow" ? "bordogiallo" : "bordoargento"), ...s.stamps.map(x => STAMP.get(x.id).word + x.yr)].filter(Boolean).join(" ");
 }
 
 /* ---------- interrogazione ---------- */
@@ -847,7 +1120,7 @@ async function search() {
   const state = readFields();
   const {params, empty} = buildQuery(state);
   if (controller) controller.abort();
-  if (answers.length) { count.classList.remove("busy"); return update(); }
+  if (answers.length || akOnly(state)) { count.classList.remove("busy"); return update(); }
   if (empty) {
     count.textContent = ""; count.classList.remove("busy");
     showMessage("Inizia da quello che vedi", "Rispondi alle domande qui sopra, oppure scrivi un nome, un numero come 4/102 o la sigla dell'espansione, o premi un + sulla carta se vedi un simbolo in più.");
@@ -936,8 +1209,10 @@ async function loadAkinator() {
       markIdx: new Map(d.mark.map((s, i) => [s, i])), nameWords: null});
     AK.state = "ready";
     deriveFromSets();
+    $("illus-list").replaceChildren(...AK.dict.illus.filter(Boolean).map(n => new Option(titleCase(n))).sort((a, b) => a.value.localeCompare(b.value)));
+    markFilled();
   } catch { AK.state = "error"; }
-  if (answers.length) update(); else renderAsk();
+  if (answers.length || akOnly(readFields())) update(); else renderAsk();
 }
 /* Dalle schede delle espansioni (espansioni.json, letto a parte): la stessa espansione registrata con
    sigle diverse diventa una sola risposta; l'anno di uscita dà l'anno © e il colore del bordo
@@ -1006,6 +1281,24 @@ function clues(s) {
   const den = s.den.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
   if (den) fns.push(i => AK.denKey[AK.den[i]] === den ? 0 : AK.den[i] ? P_CLUE_MISS : P_UNKNOWN);
   if (s.lang) { const l = AK.langIdx.get(s.lang === "EN" ? "INT" : s.lang) ?? -1; fns.push(i => AK.lang[i] === l ? 0 : P_CLUE_MISS); }
+  if (s.border && AK.border) { const v = s.border === "yellow" ? 1 : 2; fns.push(i => AK.border[i] ? (AK.border[i] === v ? 0 : P_MISS) : P_UNKNOWN); }
+  if (s.reg) { const v = " ABCDEFGHIJKLMNOPQRSTUVWXYZ".indexOf(s.reg); fns.push(i => AK.reg[i] ? (AK.reg[i] === v ? 0 : P_MISS) : P_UNKNOWN); }
+  if (s.year && AK.year) { const v = +s.year; fns.push(i => AK.year[i] ? (Math.abs(AK.year[i] - v) <= 1 ? 0 : P_MISS) : P_UNKNOWN); }
+  if (s.illus) {
+    /* illustratore: basta una parte del nome (es. "kimura"); se non corrisponde a nessuno, non si scarta niente */
+    const want = foldAk(s.illus).trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), hit = new Set();
+    if (want.length >= 3) AK.dict.illus.forEach((n, k) => { if (k && n.includes(want)) hit.add(k); });
+    if (hit.size) fns.push(i => AK.illus[i] ? (hit.has(AK.illus[i]) ? 0 : P_MISS) : P_UNKNOWN);
+  }
+  if (s.dex) { const v = +s.dex; fns.push(i => AK.sp[i] ? (AK.sp[i] === v ? 0 : P_MISS) : (AK.kind[i] === 2 || AK.kind[i] === 3 ? P_MISS : P_UNKNOWN)); }
+  if (s.stage) { const v = AK.values.stage.indexOf(s.stage); fns.push(i => AK.stage[i] === v ? 0 : AK.stage[i] ? P_MISS : P_UNKNOWN); }
+  if (s.hp) { const v = +s.hp; fns.push(i => AK.hp[i] === v ? 0 : AK.hp[i] ? P_MISS : P_UNKNOWN); }
+  if (s.full) {
+    /* figura intera: due stelle bianche o stelle dorate; mai cerchio o rombo; le altre restano possibili (carte più vecchie) */
+    const R = AK.values.rar, full = new Set(["silver", "gold1", "gold2", "gold3"].map(x => R.indexOf(x))),
+      never = new Set(["circle", "diamond"].map(x => R.indexOf(x)));
+    fns.push(i => !AK.rar[i] ? P_UNKNOWN : full.has(AK.rar[i]) ? 0 : never.has(AK.rar[i]) ? P_MISS : -1.2);
+  }
   const bit = {normal: 1, reverse: 2, holo: 4}[s.finish];
   if (bit) fns.push(i => AK.fin[i] & bit ? 0 : AK.fin[i] ? P_MISS : P_UNKNOWN);
   for (const st of s.stamps) {
@@ -1128,6 +1421,9 @@ const entropy = ps => { let h = 0; for (const p of ps) if (p > 0) h -= p * Math.
 /* Tutte le domande in un solo passaggio sulle voci plausibili. */
 function bestQuestion({live, w, total}) {
   const asked = new Set(answers.map(a => a.q.mark ? "mark:" + a.mark : a.q.id));
+  const onCard = readFields(); if (onCard.stage) asked.add("stage"); if (onCard.hp) asked.add("hp");
+  if (onCard.border) asked.add("border");
+  if (onCard.illus) asked.add("illus"); if (onCard.reg) asked.add("reg"); if (onCard.year) asked.add("year");
   const open = q => !asked.has(q.id) && !skipped.has(q.id);
   const qs = QUESTIONS.filter(q => q.col && open(q) && AK[q.col]);
   const arrs = qs.map(q => AK[q.col]), mass = qs.map(q => new Float64Array(AK.size[q.col])), unk = new Float64Array(qs.length);
@@ -1221,10 +1517,12 @@ async function showTop(info) {
   } catch (err) { if (err.name !== "AbortError") showMessage("Catalogo non raggiungibile", "Controlla la connessione: le domande funzionano, le foto arrivano quando torna la rete."); }
 }
 
+/* stadio e PS li conosce solo il riassunto dell'akinator: se sono scritti sulla carta, la classifica la fa lui */
+const akOnly = s => !!(s.stage || s.hp || s.full || s.dex || s.illus || s.reg || s.year || s.border);
 function update() {
   if (AK.state !== "ready") return renderAsk();
   akInfo = score();
-  if (answers.length) showTop(akInfo);
+  if (answers.length || akOnly(readFields())) showTop(akInfo);
   renderAsk(true);
 }
 const ask = $("ask");
@@ -1580,7 +1878,9 @@ let setFilter = null;
 function renderSetGrid() {
   const words = norm(setQ.value).split(" ").filter(Boolean);
   const lang = F.lang.value, view = setView();
-  const hit = x => (!setFilter || setFilter.has(x.code)) && inLang(x, lang) && words.every(w => norm([x.name, x.it || "", x.ja || "", x.code, ...(x.codes || []), x.id || "", x.abbr || "", x.year, x.serie].join(" ")).includes(w));
+  /* le voci senza immagine, nome né anno non servono a scegliere dal simbolo: compaiono solo cercandole */
+  const bare = x => !(x.symbols && x.symbols.length) && !x.card && !x.year;
+  const hit = x => (!setFilter || setFilter.has(x.code)) && inLang(x, lang) && (words.length || !bare(x)) && words.every(w => norm([x.name, x.it || "", x.ja || "", x.code, ...(x.codes || []), x.id || "", x.abbr || "", x.year, x.serie].join(" ")).includes(w));
   const groups = new Map();
   for (const x of SETS) if (hit(x)) { if (!groups.has(x.serie)) groups.set(x.serie, []); groups.get(x.serie).push(x); }
   /* prima le serie internazionali, in fondo le uscite solo asiatiche */
@@ -1634,10 +1934,26 @@ document.addEventListener("click", () => { setMenu.hidden = true; });
    che filtra lo stesso tag (o che lo elenca in sym): un simbolo aggiunto all'archivio con il suo tag compare qui da solo. */
 const SYMBOL = {}, SYMBOLS = {};
 const SYMBOL_SOURCES = ["Xero_Community", "PokemonSymbols", "DexTCG", "Wikimedia_Commons"];
+/* immagini dell'archivio che Wikimedia non lascia caricare da altri siti (risponde "troppe richieste"):
+   ne teniamo una copia identica qui, riconosciuta dall'impronta del file registrata nell'archivio */
+const LOCAL_IMG = {
+  "668e9f500275f29e132ea586f80288a8e2f2388b93d6fde35f08e9336556aca5": "simboli/wikimedia/gamestop-2000-2012.svg",
+  "41c82dd8936fc5a80c4fa80cd4580a0553b402f9aa27b43cea78e67570f9ee87": "simboli/wikimedia/gamestop-2012-2021.svg",
+  "9fff73c4270db8d6e1017cff9f40363ad5a5dc80f53f663d8814d17e08694c46": "simboli/wikimedia/eb-games.png",
+  "104a94058b2b6c5cd83c4872150e3ad009a482d1185e245130a91c8032a0c46c": "simboli/wikimedia/eb-games-canada.svg",
+};
+/* se l'archivio del catalogo non risponde, i loghi dei negozi si mostrano lo stesso dalla copia locale */
+const LOCAL_ASSETS = [["gamestop-2012-2021", "41c82dd8936fc5a80c4fa80cd4580a0553b402f9aa27b43cea78e67570f9ee87"],
+  ["gamestop-2000-2012", "668e9f500275f29e132ea586f80288a8e2f2388b93d6fde35f08e9336556aca5"],
+  ["eb-games-logo", "9fff73c4270db8d6e1017cff9f40363ad5a5dc80f53f663d8814d17e08694c46"],
+  ["eb-games-canada", "104a94058b2b6c5cd83c4872150e3ad009a482d1185e245130a91c8032a0c46c"]]
+  .map(([source_code, image_sha256]) => ({kind: "retailer_reference", source_code, image_sha256, image_url: ""}));
 function useSymbols(list) {
   const found = {};
-  for (const a of list) {
-    if (!a || typeof a.image_url !== "string" || !/^(https:\/\/|data:image\/)/.test(a.image_url)) continue;
+  for (let a of list) {
+    const local = a && LOCAL_IMG[a.image_sha256];
+    if (local) a = Object.assign({}, a, {image_url: new URL(local, location.href).href});
+    if (!a || typeof a.image_url !== "string" || !/^(https?:\/\/|data:image\/)/.test(a.image_url)) continue;
     /* tutti i tag della regola del catalogo (es. rarity:shiny-ultra-rare e rarity:ssr), oppure tipo:codice */
     const keys = Array.isArray(a.tag_codes) && a.tag_codes.length ? a.tag_codes.slice()
       : [a.tag_code || (a.kind === "promo_stamp" ? "stamp:" : a.kind + ":") + a.source_code];
@@ -1668,7 +1984,7 @@ const TYPE_COLOR = {grass: ["#4a9a3f", "#fff"], fire: ["#e2502d", "#fff"], water
   dragon: ["#b39a2e", "#fff"], fairy: ["#de6aa5", "#fff"], colorless: ["#efece4", "#1b2430"]};
 function energyStyle(node, type) {
   const [c, g] = TYPE_COLOR[type] || TYPE_COLOR.colorless;
-  node.style.setProperty("--c", c); node.style.setProperty("--g", g);
+  node.style.setProperty("--c", c); node.style.setProperty("--g", g); node.dataset.t = type;
   if (GLYPH[type]) { node.classList.add("glyph"); node.style.setProperty("--m", 'url("' + GLYPH[type] + '")'); node.style.backgroundImage = ""; }
   else { node.classList.remove("glyph"); node.style.backgroundImage = SYMBOL["t-" + type] ? 'url("' + SYMBOL["t-" + type] + '")' : ""; }
   return node;
@@ -1724,9 +2040,10 @@ fetch("espansioni.json").then(r => r.ok ? r.json() : []).then(list => {
   if (deriveFromSets()) { if (answers.length) update(); else renderAsk(); }
 }).catch(() => {});
 fetch(API + "/catalog_visual_assets?" + new URLSearchParams({
-  select: "kind,source_code,image_url,tag_code,tag_codes,provenance", availability: "eq.available", scope: "in.(physical,reference)",
+  select: "kind,source_code,image_url,image_sha256,tag_code,tag_codes,provenance", availability: "eq.available", scope: "in.(physical,reference)",
   kind: "in.(promo_stamp,rarity,energy,retailer_reference)", limit: "500"}), {headers: {apikey: KEY, Authorization: "Bearer " + KEY}})
-  .then(r => r.ok ? r.json() : []).then(list => { if (Array.isArray(list)) useSymbols(list); }).catch(() => {});
+  .then(r => r.ok ? r.json() : []).then(list => useSymbols(Array.isArray(list) && list.length ? list : LOCAL_ASSETS))
+  .catch(() => useSymbols(LOCAL_ASSETS));
 fetch("foto-speciali.json").then(r => r.ok ? r.json() : {}).then(map => {
   if (map && typeof map === "object") SPECIAL = map;
   if (q.value || F.name.value) scheduleSearch();
