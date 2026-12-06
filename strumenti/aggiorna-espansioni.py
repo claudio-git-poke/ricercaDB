@@ -34,6 +34,8 @@ import urllib.request
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; ricercaDB/1.0; +https://github.com/claudio-git-poke/ricercaDB)"}
 TCGDEX = "https://api.tcgdex.net/v2"
 TCGDEX_LANGS = ["en", "it", "fr", "de", "es", "pt", "ja", "ko", "zh-tw", "zh-cn", "id", "th"]
+# refusi nei nomi italiani di TCGdex, corretti qui perché ricompaiano giusti a ogni aggiornamento
+IT_FIX = {"Collzione Classica del 30°": "Collezione Classica del 30°"}
 LIMITLESS = {"en": "https://limitlesstcg.com/cards", "jp": "https://limitlesstcg.com/cards/jp"}
 TCGCSV = "https://tcgcsv.com/tcgplayer/3"
 TCGP_IMG = "https://tcgplayer-cdn.tcgplayer.com/product/{}_in_1000x1000.jpg"
@@ -75,6 +77,15 @@ ALIASES = {
     "diamond-and-pearl-trainer-kit-lucario": "tk-dp-l", "diamond-and-pearl-trainer-kit-manaphy": "tk-dp-m",
     "heartgold-and-soulsilver-trainer-kit-raichu": "tk-hs-r", "heartgold-and-soulsilver-trainer-kit-gyarados": "tk-hs-g",
 }
+# Carte arrivate da Bulbapedia e pkmncards con il nome intero dell'espansione al posto della sigla: sono la stessa
+# espansione (carte inglesi di espansioni inglesi), quindi la loro sigla diventa una sigla in più dell'espansione vera.
+NAME_CODES = {
+    "EX RUBY & SAPPHIRE": "EX1", "EX SANDSTORM": "EX2", "EX DRAGON": "EX3", "EX TEAM MAGMA VS TEAM AQUA": "EX4",
+    "EX HIDDEN LEGENDS": "EX5", "EX EMERALD": "EX9", "EX UNSEEN FORCES": "EX10", "EX LEGEND MAKER": "EX12",
+    "EX HOLON PHANTOMS": "EX13", "EX CRYSTAL GUARDIANS": "EX14", "EX POWER KEEPERS": "EX16",
+    "DIAMOND & PEARL PROMOS": "DPP", "PLATINUM: ARCEUS": "PL4", "HEARTGOLD & SOULSILVER": "HGSS1",
+    "HEARTGOLD & SOULSILVER PROMOS": "HGSSP",
+}
 # Set giapponesi: nome inglese del file (xero/pokemon) o identificativo (1niceroli) -> sigla del catalogo.
 # Per i set dal 2010 in poi basta l'elenco di Limitless; qui i più vecchi e le traduzioni diverse.
 JP_ALIASES = {
@@ -105,7 +116,7 @@ JP_ALIASES = {
     "dpt-promos": "DPT-P", "adv-p-promotional-cards": "ADV-P", "pcg-p-promotional-cards": "PCG-P", "p-promotional-cards": "P",
     "t-promotional-cards": "T", "j-promotional-cards": "J", "play-promotional-cards": "PLAY", "ppp-promotional-cards": "PPP",
     "ppp-promos": "PPP", "mc-donalds-original-minimum-pack": "MCDONALDS", "promo-card-pack-25th-anniversary-edition": "S8A-P",
-    "southern-islands": "SI1", "svp": "SV-P", "sp": "S-P", "vs": "VS1", "base1": "PMCG1",
+    "southern-islands": "SI1", "full-metal-wall": "SM9B", "adv-expansion-pack": "ADV1", "svp": "SV-P", "sp": "S-P", "vs": "VS1", "base1": "PMCG1",
 }
 ASIA = {"JP": "Giappone", "KOR": "Corea", "CHN-T": "Taiwan e Hong Kong", "CHN": "Cina", "TH": "Thailandia", "ID": "Indonesia"}
 OUT = pathlib.Path(__file__).resolve().parent.parent / "espansioni.json"
@@ -178,7 +189,7 @@ def catalog_codes():
         start, end = part
         out, last = [], start
         while True:
-            r = catalog("cards", {"select": "sigla,source_uid", "sigla": "gt." + last, "order": "sigla.asc", "limit": 1})
+            r = catalog("cards", {"select": "sigla,source_uid,image_url,image_status", "sigla": "gt." + last, "order": "sigla.asc", "limit": 1})
             if not r or r[0]["sigla"] >= end:
                 return out
             last = r[0]["sigla"]
@@ -321,6 +332,14 @@ def main():
             t["providers"] |= e["providers"]
             del sets[base]
 
+    for base, target in NAME_CODES.items():
+        if base in sets and target in sets:
+            t = sets[target]
+            t.setdefault("extra", []).append(base)
+            t["langs"] |= sets[base]["langs"]
+            t["providers"] |= sets[base]["providers"]
+            del sets[base]
+
     # stesso set asiatico con due sigle (XY7 da TCGdex e XY7-B dall'archivio ufficiale): uno solo
     for base in list(sets):
         e = sets.get(base)
@@ -356,6 +375,7 @@ def main():
             if slug:
                 name = slug.replace("-", " ").title().replace("Gx", "GX").replace("Xy", "XY").replace(" Vs ", " VS ")
         e["name"] = name
+        it = IT_FIX.get(it, it)
         if it and it != name:
             e["it"] = it
         if ja and ja != name:
@@ -520,6 +540,33 @@ def main():
         if cards:
             e["card"] = TCGP_IMG.format(cards[0]["productId"])
 
+    # --- per le espansioni vere ancora senza simbolo né carta d'esempio: la foto di una loro carta dal catalogo,
+    #     così nel menu si riconoscono comunque (le sigle che sono nomi interi sono doppioni e restano fuori) ---
+    # la prima carta di ogni sigla@lingua è già nell'elenco delle sigle: niente richieste in più
+    photo = {}
+    for sigla, x in codes.items():
+        url = x.get("image_url") or ""
+        if x.get("image_status") == "found" and url.startswith("https://"):
+            photo.setdefault(sigla.split("@")[0].upper(), url)
+    todo = [e for e in sets.values() if not e["symbols"] and not e.get("card") and " " not in e["code"]]
+    for e in todo:
+        url = next((photo[c.upper()] for c in [e["code"]] + sorted(e.get("extra", [])) if c.upper() in photo), "")
+        if url:
+            e["card"] = url
+    print(f"{sum(1 for e in todo if e.get('card'))} espansioni senza simbolo ricevono la foto di una loro carta dal catalogo")
+
+    # sigle che sono nomi interi (WORLD COLLECTION): un nome leggibile; le sigle brevi (XY, HS, VS) restano maiuscole
+    small, keep = {"and", "of", "the"}, {"XY", "HS", "VS", "EX", "BW", "SM"}
+    def nice(word, first):
+        core = re.sub(r"[^A-Za-z]", "", word)
+        if core.upper() in keep or not core:
+            return word
+        if core.lower() in small and not first:
+            return word.lower()
+        return re.sub(r"[A-Za-z]+", lambda m: m.group(0).capitalize(), word, count=1).replace(core.capitalize()[1:], core.lower()[1:], 1)
+    for e in sets.values():
+        if e["name"] == e["code"] and " " in e["code"] and re.search(r"[A-Z]{4,}", e["code"]):
+            e["name"] = " ".join(nice(w, i == 0) for i, w in enumerate(e["code"].split())).replace("Mcdonalds", "McDonald's")
     for code, name in {"MFB": "My First Battle"}.items():
         if code in sets and sets[code]["name"] == code:
             sets[code]["name"] = name
