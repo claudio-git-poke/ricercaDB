@@ -113,6 +113,12 @@ RARITY = table({
 RARITIES = ["", "circle", "diamond", "star", "star2", "silver", "gold1", "gold2", "gold3", "shiny", "promo", "none"]
 # "Ultra rara" è ★★ argento solo da Scarlatto e Violetto (regolamento G in poi).
 SILVER = {"ultra-rare", "ultra-rara", "ultra-selten", "ultrarara", "sr"}
+PROMO_SET = re.compile(r"(^|[-_])P\d*$|PROMO|^[A-Z]+P$")
+# Prima di Scarlatto e Violetto ultra rare, rare segrete, Trainer Gallery e "magnifiche"
+# hanno stampata la stella nera, come le rare.
+STAR_BEFORE_SV = {"ultra-rare", "ultra-rara", "ultra-selten", "ultrarara", "secret-rare", "versteckt-selten",
+                  "segreto-rara", "rara-secreta", "rare-secreta", "character-holo-rare", "character-super-rare",
+                  "amazing-rare", "magnifique-rare"}
 
 CATS = ["", "none", "ex", "gx", "v", "vmax", "vstar", "tagteam", "break", "prism", "acespec", "radiant", "lvx",
         "legend", "goldstar", "prime", "mega"]
@@ -260,6 +266,12 @@ def summarize(c):
         if v in SILVER and reg and reg in "ghij":
             rar = "silver"
             break
+        if v in STAR_BEFORE_SV and reg not in ("g", "h", "i", "j") and not (v == "sr"):
+            rar = "star"
+            break
+    # Carte delle espansioni promo senza rarità: sulla carta c'è il simbolo (o la scritta) promo.
+    if not rar and PROMO_SET.search(c["set"].upper()) and c["set"].upper() != "SP":
+        rar = "promo"
     cat = next((CAT_TAG[v.lower()] for v in sorted(fam.get("category", [])) if v.lower() in CAT_TAG), "") or category_from_name(name)
     if not cat and kind == 1:
         cat = "none"
