@@ -165,7 +165,7 @@ def kind_of(value):
     v = value.lower()
     if re.search(r"energ|エネルギー|에너지|能量", v):
         return 3
-    if re.search(r"support|item|tool|stadium|trainer|サポート|グッズ|どうぐ|道具|スタジアム|競技場|서포트|아이템|도구|스타디움|物品|支援者", v):
+    if re.search(r"support|item|tool|stadium|trainer|technical-machine|ワザマシン|サポート|グッズ|どうぐ|道具|スタジアム|競技場|서포트|아이템|도구|스타디움|物品|支援者", v):
         return 2
     if re.search(r"pokemon|포켓몬|진화", v):
         return 1
