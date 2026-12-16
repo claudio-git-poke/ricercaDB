@@ -636,9 +636,11 @@ dialog::backdrop{background:rgba(27,36,48,.6)}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const API = "https://pokemon-catalog-zeta.vercel.app/api/catalog-db/rest/v1";
-// Il catalogo è su Turso: le letture passano dall'API pubblica del sito, che non richiede chiavi.
-const KEY = "catalog-public";
+/* Dal 16/12/2026 la pagina non legge più dal catalogo su Turso: usa i file fissi preparati dal
+   catalogo (release "ricerca-dati" di pokemon-catalog), copiati in dati/ quando si pubblica il sito.
+   akinator.bin.gz = indice di tutte le carte; dettagli/<n>.json = voci delle carte dell'espansione n
+   dell'indice (foto, link, terna Bindex); simboli-catalogo.json = simboli dei menu. */
+const DATA = "dati/";
 const PAGE = 200;
 /* stadi come sono scritti sulla carta (chiave dell'akinator, testo sulla pillola, parola per il testo) */
 const STAGES = [["basic","Base","base"],["stage1","Fase1","fase1"],["stage2","Fase2","fase2"],["mega","Mega","mega"],
@@ -1104,63 +1106,42 @@ function sortCards(cards, nameQuery) {
 let controller = null, timer = 0;
 function scheduleSearch() { clearTimeout(timer); timer = setTimeout(search, 220); }
 
-async function fetchRows(params, signal) {
-  const res = await fetch(API + "/catalog_search_entries?" + params, {signal, headers: {apikey: KEY, Authorization: "Bearer " + KEY}});
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.code === "57014" ? "timeout" : "http");
+/* Voci del catalogo delle carte di alcune voci dell'indice, dai pezzi in dati/dettagli/ (uno per
+   espansione, scaricato una volta sola e poi tenuto in memoria e nella cache del browser). */
+const SHARDS = new Map();
+function shard(n) {
+  if (!SHARDS.has(n)) SHARDS.set(n, fetch(DATA + "dettagli/" + n + ".json?v=" + encodeURIComponent(AK.generated || ""))
+    .then(r => { if (!r.ok) throw new Error("http"); return r.json(); })
+    .catch(e => { SHARDS.delete(n); throw e; }));
+  return SHARDS.get(n);
+}
+async function rowsForGroups(groups, maxIds) {
+  const ids = [], groupOf = new Map();
+  for (const g of groups) for (let k = AK.idStart[g]; k < AK.idStart[g + 1] && ids.length < maxIds; k++) { ids.push(AK.idVals[k]); groupOf.set(AK.idVals[k], g); }
+  const parts = new Map();
+  await Promise.all([...new Set(groups.map(g => AK.set[g]))].map(async n => parts.set(n, await shard(n))));
+  const rows = [];
+  for (const id of ids) {
+    const list = (parts.get(AK.set[groupOf.get(id)]) || {})[id] || [];
+    for (const r of list) rows.push({...r, card_id: id});
   }
-  return res.json();
+  return {rows, groupOf};
 }
 
-/* Ultima ricerca nel catalogo (risultati dell'API, mostrati finché non si risponde a una domanda). */
-let last = {rows: [], full: false, name: ""};
-
+/* La ricerca scritta usa lo stesso punteggio dell'akinator: un dato sbagliato abbassa una carta
+   invece di escluderla, e il nome vale in tutte le lingue. */
 async function search() {
   const state = readFields();
-  const {params, empty} = buildQuery(state);
-  if (controller) controller.abort();
-  if (answers.length || akOnly(state)) { count.classList.remove("busy"); return update(); }
-  if (empty) {
+  const {empty} = buildQuery(state);
+  if (empty && !answers.length && !akOnly(state)) {
     count.textContent = ""; count.classList.remove("busy");
     showMessage("Inizia da quello che vedi", "Rispondi alle domande qui sopra, oppure scrivi un nome, un numero come 4/102 o la sigla dell'espansione, o premi un + sulla carta se vedi un simbolo in più.");
     return renderAsk();
   }
-  controller = new AbortController();
-  count.classList.add("busy");
-  try {
-    let rows = await fetchRows(params, controller.signal);
-    const full = rows.length >= PAGE;
-    /* ricerca ampia senza lingua: si leggono a parte anche le stampe nelle lingue che usi di più,
-       che altrimenti potrebbero non rientrare nelle prime */
-    if (full && !state.lang) {
-      const p2 = new URLSearchParams(params);
-      p2.set("language", "in.(" + preferredLangs().slice(0, 2).flatMap(l => l === "INT" ? ["INT", "EN"] : [l]).join(",") + ")");
-      const extra = await fetchRows(p2, controller.signal).catch(e => { if (e.name === "AbortError") throw e; return []; });
-      const seen = new Set(extra.map(r => r.entry_key));
-      rows = extra.concat(rows.filter(r => !seen.has(r.entry_key)));
-    }
-    count.classList.remove("busy");
-    last = {rows, full, name: state.name};
-    if (answers.length) return update();
-    const cards = groupCards(rows, state.name);
-    if (!cards.length) {
-      count.textContent = "Nessuna carta";
-      showMessage("Nessuna carta con questi dati", "Togli un campo o controlla il numero: il totale dopo la barra non è registrato per tutte le carte.");
-    } else {
-      count.textContent = (full ? "Prime " : "") + cards.length + (cards.length === 1 ? " carta" : " carte") +
-        (full ? ". Aggiungi un dettaglio o rispondi alle domande" : "");
-      grid.replaceChildren(...cards.map(c => tile(c, () => openCard(c, true))));
-      grid.scrollTop = 0;
-    }
-    renderAsk();
-  } catch (err) {
-    if (err.name === "AbortError") return;
-    count.classList.remove("busy"); count.textContent = "";
-    if (err.message === "timeout") showMessage("Ricerca troppo ampia", "Il catalogo non ha risposto in tempo. Aggiungi un altro dettaglio, oppure rispondi alle domande qui sopra.");
-    else showMessage("Catalogo non raggiungibile", "Controlla la connessione e riprova: basta modificare un campo.");
-    renderAsk();
-  }
+  if (AK.state === "ready") return update();
+  count.textContent = "Preparo il catalogo…";
+  if (AK.state === "idle") loadAkinator();
+  if (AK.state === "error") { count.textContent = ""; showMessage("Catalogo non raggiungibile", "Controlla la connessione e riprova: basta modificare un campo."); }
 }
 
 /* ---------- akinator ----------
@@ -1180,7 +1161,7 @@ const COLS = ["name", "sp", "set", "lang", "num", "den", "kind", "type", "stage"
   "idStart", "idVals", "markStart", "markVals"];
 
 async function readIndex() {
-  const r = await fetch("akinator.bin.gz");
+  const r = await fetch(DATA + "akinator.bin.gz");
   if (!r.ok) throw new Error("http");
   let bytes = new Uint8Array(await r.arrayBuffer());
   /* compresso con gzip, a meno che il server non l'abbia già decompresso */
@@ -1212,7 +1193,8 @@ async function loadAkinator() {
     $("illus-list").replaceChildren(...AK.dict.illus.filter(Boolean).map(n => new Option(titleCase(n))).sort((a, b) => a.value.localeCompare(b.value)));
     markFilled();
   } catch { AK.state = "error"; }
-  if (answers.length || akOnly(readFields())) update(); else renderAsk();
+  if (AK.state === "error") { count.textContent = ""; renderAsk(); }
+  else if (answers.length || hasClues(readFields())) update(); else renderAsk();
 }
 /* Dalle schede delle espansioni (espansioni.json, letto a parte): la stessa espansione registrata con
    sigle diverse diventa una sola risposta; l'anno di uscita dà l'anno © e il colore del bordo
@@ -1407,13 +1389,22 @@ function score() {
   const live = new Int32Array(count), w = new Float64Array(count);
   let total = 0, k = 0;
   for (let i = 0; i < n; i++) if (lw[i] >= max - 4.5) { live[k] = i; w[k] = Math.exp(lw[i] - max); total += w[k]; if (lw[i] >= max - 2.5) likely++; k++; }
+  /* a parità di punteggio prima il nome identico a quello scritto e le lingue che apri più spesso
+     (all'inizio italiano e inglese): solo per l'ordine, non cambia le probabilità */
+  const langs = preferredLangs(), want = norm(fields.name || "").replace(/\s+/g, " ").trim();
+  const langBonus = AK.dict.lang.map(l => { const x = langs.indexOf(l === "EN" ? "INT" : l); return x < 0 ? 0 : 0.02 * (langs.length - x) / langs.length; });
+  const r = new Float64Array(count);
+  for (let j = 0; j < count; j++) {
+    const i = live[j];
+    r[j] = w[j] * (1 + langBonus[AK.lang[i]] + (want && norm(AK.dict.name[AK.name[i]] || "").replace(/\s+/g, " ").trim() === want ? 0.05 : 0));
+  }
   /* le 24 più probabili, senza ordinare tutto */
   const top = [];
   for (let j = 0; j < count; j++) {
-    if (top.length < 24) { top.push(j); if (top.length === 24) top.sort((a, b) => w[b] - w[a]); continue; }
-    if (w[j] > w[top[23]]) { let p = 23; while (p > 0 && w[top[p - 1]] < w[j]) { top[p] = top[p - 1]; p--; } top[p] = j; }
+    if (top.length < 24) { top.push(j); if (top.length === 24) top.sort((a, b) => r[b] - r[a]); continue; }
+    if (r[j] > r[top[23]]) { let p = 23; while (p > 0 && r[top[p - 1]] < r[j]) { top[p] = top[p - 1]; p--; } top[p] = j; }
   }
-  if (top.length < 24) top.sort((a, b) => w[b] - w[a]);
+  if (top.length < 24) top.sort((a, b) => r[b] - r[a]);
   akTop = top.map(j => ({i: live[j], p: w[j] / total}));
   return {live, w, total, likely};
 }
@@ -1488,16 +1479,11 @@ function bestQuestion({live, w, total}) {
 /* Le voci più probabili, con foto e dati dal catalogo (una sola lettura). Una voce con più carte
    (varianti, stessa stampa da più fonti) mostra quella con la foto propria e quante sono. */
 async function showTop(info) {
-  const ids = [], groupOf = new Map();
-  for (const {i} of akTop) for (let k = AK.idStart[i]; k < AK.idStart[i + 1] && ids.length < 150; k++) { ids.push(AK.idVals[k]); groupOf.set(AK.idVals[k], i); }
-  const p = new URLSearchParams(buildQuery(readFields()).params);
-  for (const k of [...p.keys()]) if (k !== "select") p.delete(k);
-  p.set("card_id", "in.(" + ids.join(",") + ")"); p.set("limit", "600");
-  if (akFetch) akFetch.abort();
-  akFetch = new AbortController();
+  const turn = akFetch = {};
   count.textContent = info.likely === 1 ? "1 carta possibile" : "Le più probabili su " + info.likely.toLocaleString("it-IT") + " carte possibili";
   try {
-    const rows = await fetchRows(p, akFetch.signal);
+    const {rows, groupOf} = await rowsForGroups(akTop.map(x => x.i), 150);
+    if (akFetch !== turn) return;
     const byGroup = new Map();
     for (const c of groupCards(rows, "")) { const g = groupOf.get(c.id); if (g == null) continue; if (!byGroup.has(g)) byGroup.set(g, []); byGroup.get(g).push(c); }
     const tiles = [];
@@ -1514,15 +1500,16 @@ async function showTop(info) {
     if (!tiles.length) return showMessage("Nessuna carta", "Togli una risposta qui sopra.");
     grid.replaceChildren(...tiles);
     grid.scrollTop = 0;
-  } catch (err) { if (err.name !== "AbortError") showMessage("Catalogo non raggiungibile", "Controlla la connessione: le domande funzionano, le foto arrivano quando torna la rete."); }
+  } catch (err) { if (akFetch === turn) showMessage("Catalogo non raggiungibile", "Controlla la connessione: le domande funzionano, le foto arrivano quando torna la rete."); }
 }
 
 /* stadio e PS li conosce solo il riassunto dell'akinator: se sono scritti sulla carta, la classifica la fa lui */
 const akOnly = s => !!(s.stage || s.hp || s.full || s.dex || s.illus || s.reg || s.year || s.border);
+const hasClues = s => akOnly(s) || !buildQuery(s).empty;
 function update() {
   if (AK.state !== "ready") return renderAsk();
   akInfo = score();
-  if (answers.length || akOnly(readFields())) showTop(akInfo);
+  if (answers.length || hasClues(readFields())) showTop(akInfo);
   renderAsk(true);
 }
 const ask = $("ask");
@@ -2039,9 +2026,7 @@ fetch("espansioni.json").then(r => r.ok ? r.json() : []).then(list => {
   renderSetPick();
   if (deriveFromSets()) { if (answers.length) update(); else renderAsk(); }
 }).catch(() => {});
-fetch(API + "/catalog_visual_assets?" + new URLSearchParams({
-  select: "kind,source_code,image_url,image_sha256,tag_code,tag_codes,provenance", availability: "eq.available", scope: "in.(physical,reference)",
-  kind: "in.(promo_stamp,rarity,energy,retailer_reference)", limit: "500"}), {headers: {apikey: KEY, Authorization: "Bearer " + KEY}})
+fetch(DATA + "simboli-catalogo.json")
   .then(r => r.ok ? r.json() : []).then(list => useSymbols(Array.isArray(list) && list.length ? list : LOCAL_ASSETS))
   .catch(() => useSymbols(LOCAL_ASSETS));
 fetch("foto-speciali.json").then(r => r.ok ? r.json() : {}).then(map => {
