@@ -1389,13 +1389,22 @@ function score() {
   const live = new Int32Array(count), w = new Float64Array(count);
   let total = 0, k = 0;
   for (let i = 0; i < n; i++) if (lw[i] >= max - 4.5) { live[k] = i; w[k] = Math.exp(lw[i] - max); total += w[k]; if (lw[i] >= max - 2.5) likely++; k++; }
+  /* a parità di punteggio prima il nome identico a quello scritto e le lingue che apri più spesso
+     (all'inizio italiano e inglese): solo per l'ordine, non cambia le probabilità */
+  const langs = preferredLangs(), want = norm(fields.name || "").replace(/\s+/g, " ").trim();
+  const langBonus = AK.dict.lang.map(l => { const x = langs.indexOf(l === "EN" ? "INT" : l); return x < 0 ? 0 : 0.02 * (langs.length - x) / langs.length; });
+  const r = new Float64Array(count);
+  for (let j = 0; j < count; j++) {
+    const i = live[j];
+    r[j] = w[j] * (1 + langBonus[AK.lang[i]] + (want && norm(AK.dict.name[AK.name[i]] || "").replace(/\s+/g, " ").trim() === want ? 0.05 : 0));
+  }
   /* le 24 più probabili, senza ordinare tutto */
   const top = [];
   for (let j = 0; j < count; j++) {
-    if (top.length < 24) { top.push(j); if (top.length === 24) top.sort((a, b) => w[b] - w[a]); continue; }
-    if (w[j] > w[top[23]]) { let p = 23; while (p > 0 && w[top[p - 1]] < w[j]) { top[p] = top[p - 1]; p--; } top[p] = j; }
+    if (top.length < 24) { top.push(j); if (top.length === 24) top.sort((a, b) => r[b] - r[a]); continue; }
+    if (r[j] > r[top[23]]) { let p = 23; while (p > 0 && r[top[p - 1]] < r[j]) { top[p] = top[p - 1]; p--; } top[p] = j; }
   }
-  if (top.length < 24) top.sort((a, b) => w[b] - w[a]);
+  if (top.length < 24) top.sort((a, b) => r[b] - r[a]);
   akTop = top.map(j => ({i: live[j], p: w[j] / total}));
   return {live, w, total, likely};
 }
