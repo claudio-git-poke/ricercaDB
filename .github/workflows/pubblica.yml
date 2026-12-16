@@ -1,0 +1,61 @@
+name: Pubblica la pagina
+# Pubblica la pagina su GitHub Pages con i file di ricerca preparati dal catalogo
+# (release "ricerca-dati" di claudio-git-poke/pokemon-catalog), messi in dati/.
+# Nessuna lettura su Turso: i file li prepara il worker del catalogo.
+# Ogni notte ripubblica se i file sono cambiati, e a ogni modifica della pagina.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Versione dei file di ricerca
+        id: versione
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download ricerca-dati -R claudio-git-poke/pokemon-catalog -p versione.json -O versione-nuova.json
+          cat versione-nuova.json
+          echo "generated=$(python3 -c 'import json;print(json.load(open("versione-nuova.json"))["generated"])')" >> "$GITHUB_OUTPUT"
+      - name: Già pubblicata?
+        id: serve
+        if: github.event_name == 'schedule'
+        run: |
+          ATTUALE=$(curl -fsSL "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/dati/versione.json" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)["generated"])' 2>/dev/null || true)
+          if [ "$ATTUALE" = "${{ steps.versione.outputs.generated }}" ]; then echo "Niente di nuovo."; echo "salta=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Scarica i file di ricerca
+        if: steps.serve.outputs.salta != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download ricerca-dati -R claudio-git-poke/pokemon-catalog -p ricerca-dati.tar.gz
+          mkdir -p sito/dati
+          tar -xzf ricerca-dati.tar.gz -C sito/dati
+          rsync -a --exclude sito --exclude .git --exclude .github --exclude strumenti --exclude ricerca-dati.tar.gz --exclude versione-nuova.json ./ sito/
+          du -sh sito sito/dati; ls sito/dati/dettagli | wc -l
+      - uses: actions/configure-pages@v5
+        if: steps.serve.outputs.salta != '1'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.serve.outputs.salta != '1'
+        with:
+          path: sito
+      - id: deploy
+        if: steps.serve.outputs.salta != '1'
+        uses: actions/deploy-pages@v4
